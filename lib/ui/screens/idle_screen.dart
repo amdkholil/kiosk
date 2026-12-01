@@ -4,14 +4,11 @@ import '../design/kiosk_canvas.dart';
 import '../widgets/kiosk_video.dart';
 
 class IdleScreen extends StatelessWidget {
-  const IdleScreen({
-    super.key,
-    this.onClose,
-    this.video,
-  });
+  const IdleScreen({super.key, this.onClose, this.video, this.manualInput});
 
   final VoidCallback? onClose;
   final Widget? video;
+  final Widget? manualInput;
 
   @override
   Widget build(BuildContext context) {
@@ -60,10 +57,7 @@ class IdleScreen extends StatelessWidget {
                   child: Text(
                     'Please Scan your QRCODE',
                     key: const Key('home-prompt'),
-                    style: KioskText.style(
-                      size: 40,
-                      color: KioskColors.yellow,
-                    ),
+                    style: KioskText.style(size: 40, color: KioskColors.yellow),
                   ),
                 ),
               ),
@@ -90,6 +84,14 @@ class IdleScreen extends StatelessWidget {
                 fit: BoxFit.fill,
               ),
             ),
+            if (manualInput != null)
+              Positioned(
+                left: 100,
+                top: 1260,
+                width: 568,
+                height: 80,
+                child: manualInput!,
+              ),
           ],
         ),
       ),

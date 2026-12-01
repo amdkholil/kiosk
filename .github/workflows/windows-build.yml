@@ -57,6 +57,9 @@ jobs:
           if ($roundtrip.crm_base_url -ne 'http://127.0.0.1:8002/') {
             throw 'Round-trip config menghasilkan crm_base_url yang salah.'
           }
+          if ($roundtrip.manual_entry_visible -ne $false) {
+            throw 'Round-trip config menghasilkan manual_entry_visible yang salah.'
+          }
 
           Set-Content -LiteralPath "$testDir/broken.json" -Value '{ bukan json'
           $code = Invoke-ConfigTool 'read' "$testDir/broken.json" "$testDir/broken.ini"
@@ -201,6 +204,7 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path $configDir | Out-Null
           $seed = Get-Content 'config/kiosk_config.example.json' -Raw | ConvertFrom-Json
+          $seed.manual_entry_visible = $true
           $seed | Add-Member -NotePropertyName legacy_marker -NotePropertyValue 'remove-me'
           $seed | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $configPath -Encoding utf8
 
@@ -216,6 +220,9 @@ jobs:
           $installed = Read-InstalledConfig
           if ($installed.crm_base_url -ne 'http://127.0.0.1:8002/') {
             throw 'Config hasil instalasi tidak memakai crm_base_url awal.'
+          }
+          if ($installed.manual_entry_visible -ne $true) {
+            throw 'Installer tidak menyimpan manual_entry_visible=true.'
           }
           if ($null -ne $installed.PSObject.Properties['legacy_marker']) {
             throw 'Config tidak ditulis ulang oleh installer.'
@@ -242,6 +249,9 @@ jobs:
           $upgraded = Read-InstalledConfig
           if ($upgraded.crm_base_url -ne 'http://upgrade.test/') {
             throw 'Upgrade tidak mempertahankan nilai config lama sebagai prefill.'
+          }
+          if ($upgraded.manual_entry_visible -ne $true) {
+            throw 'Upgrade tidak mempertahankan manual_entry_visible=true.'
           }
           if ($null -ne $upgraded.PSObject.Properties['legacy_marker']) {
             throw 'Upgrade tidak menulis ulang config.'

@@ -59,7 +59,8 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `ntfy_url` / `ntfy_topic` | tidak | `https://ntfy.sh/` / `kiosK2` | Kanal notifikasi |
 | `request_timeout_ms` | tidak | `8000` | Timeout permintaan CRM |
 | `max_get_retries` | tidak | `2` | Retry maksimum untuk `GET` (bukan `PUT`) |
-| `manual_entry_enabled` | tidak | `true` | Tampilkan input kode manual/HID di layar idle (berguna sebelum scanner terpasang) |
+| `manual_entry_enabled` | tidak | `true` | Aktifkan penangkapan input manual/scanner HID di layar idle (input tersembunyi) |
+| `manual_entry_visible` | tidak | `false` | Tampilkan field input kode yang terlihat di layar idle untuk pengujian tanpa scanner; hanya berlaku jika `manual_entry_enabled=true` |
 
 ## Pemetaan dari `kiosk.ini` lama
 

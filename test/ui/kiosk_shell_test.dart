@@ -72,6 +72,7 @@ KioskController buildController({
   bool autoReturn = false,
   CrmClient? crm,
   bool manualEntryEnabled = true,
+  bool manualEntryVisible = false,
 }) {
   return KioskController(
     config: AppConfig.fromJson(<String, dynamic>{
@@ -82,6 +83,7 @@ KioskController buildController({
       'idle_timeout_ms': 50,
       'min_validation_frames': 1,
       'manual_entry_enabled': manualEntryEnabled,
+      'manual_entry_visible': manualEntryVisible,
     }),
     crmClient: crm ?? _FakeCrm(),
     timeSync: TimeSyncService(
@@ -144,10 +146,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KioskShell(controller: controller)),
     );
-    await tester.enterText(
-      find.byKey(const Key('hidden-code-input')),
-      'V-1',
-    );
+    await tester.enterText(find.byKey(const Key('hidden-code-input')), 'V-1');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await tester.pump();
@@ -155,8 +154,9 @@ void main() {
     expect(find.text('Budi'), findsOneWidget);
   });
 
-  testWidgets('input manual disembunyikan saat config produksi',
-      (tester) async {
+  testWidgets('input manual disembunyikan saat config produksi', (
+    tester,
+  ) async {
     final controller = buildController(manualEntryEnabled: false);
     addTearDown(controller.dispose);
 
@@ -165,6 +165,80 @@ void main() {
     );
 
     expect(find.byKey(const Key('hidden-code-input')), findsNothing);
+    expect(find.byKey(const Key('visible-code-input')), findsNothing);
+  });
+
+  testWidgets('input terlihat tampil dan hidden input tidak dipasang', (
+    tester,
+  ) async {
+    final controller = buildController(manualEntryVisible: true);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KioskShell(controller: controller)),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('visible-code-input')), findsOneWidget);
+    expect(find.byKey(const Key('hidden-code-input')), findsNothing);
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('visible-code-input')),
+    );
+    expect(field.focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('input terlihat mengirim kode lewat Enter', (tester) async {
+    final controller = buildController(manualEntryVisible: true);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KioskShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('visible-code-input')), 'V-1');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Budi'), findsOneWidget);
+    expect(find.byKey(const Key('visible-code-input')), findsNothing);
+  });
+
+  testWidgets('input terlihat mengirim kode lewat tombol', (tester) async {
+    final controller = buildController(manualEntryVisible: true);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KioskShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('visible-code-input')), 'V-1');
+    await tester.tap(find.byKey(const Key('visible-code-submit')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Budi'), findsOneWidget);
+  });
+
+  testWidgets('input terlihat mengabaikan kode kosong', (tester) async {
+    final controller = buildController(manualEntryVisible: true);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KioskShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('visible-code-input')), '   ');
+    await tester.tap(find.byKey(const Key('visible-code-submit')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(IdleScreen), findsOneWidget);
+    expect(find.text('Budi'), findsNothing);
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('visible-code-input')),
+    );
+    expect(field.focusNode?.hasFocus, isTrue);
   });
 
   testWidgets('check-in memicu capture otomatis sekali', (tester) async {
@@ -192,8 +266,9 @@ void main() {
     expect(captures, 1);
   });
 
-  testWidgets('scan menampilkan data pengunjung dan tombol Check In',
-      (tester) async {
+  testWidgets('scan menampilkan data pengunjung dan tombol Check In', (
+    tester,
+  ) async {
     final controller = buildController();
     addTearDown(controller.dispose);
 
@@ -282,8 +357,9 @@ void main() {
     expect(find.byType(IdleScreen), findsOneWidget);
   });
 
-  testWidgets('pengunjung sudah keluar menampilkan akses ditolak',
-      (tester) async {
+  testWidgets('pengunjung sudah keluar menampilkan akses ditolak', (
+    tester,
+  ) async {
     final controller = buildController(
       crm: _ConfigurableCrm(
         detail: VisitorDetail.fromJson(<String, dynamic>{
@@ -308,10 +384,7 @@ void main() {
   testWidgets('error koneksi menampilkan pesan gagal', (tester) async {
     final controller = buildController(
       crm: _ConfigurableCrm(
-        error: CrmException(
-          kind: CrmErrorKind.connection,
-          message: 'down',
-        ),
+        error: CrmException(kind: CrmErrorKind.connection, message: 'down'),
       ),
     );
     addTearDown(controller.dispose);
@@ -354,10 +427,7 @@ void main() {
           actionLabel: 'Check In',
           onAction: () {},
           hideAction: true,
-          overlay: ValidationOverlay(
-            result: result,
-            onRetry: () {},
-          ),
+          overlay: ValidationOverlay(result: result, onRetry: () {}),
         ),
       ),
     );

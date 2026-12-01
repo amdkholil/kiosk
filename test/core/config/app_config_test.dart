@@ -18,7 +18,8 @@ Map<String, dynamic> baseJson({
     'password': password,
     'idle_timeout_ms': idleTimeoutMs,
     'pass_ratio': passRatio,
-    'face_thresholds': thresholds ??
+    'face_thresholds':
+        thresholds ??
         <String, dynamic>{
           'min_face_size_ratio': 0.08,
           'min_detection_confidence': 0.5,
@@ -35,9 +36,7 @@ AppConfig parse(Map<String, dynamic> json) =>
 void main() {
   group('AppConfig', () {
     test('memuat konfigurasi valid dan menormalkan base URL', () {
-      final config = parse(
-        baseJson(crmBaseUrl: 'https://crm.example.com'),
-      );
+      final config = parse(baseJson(crmBaseUrl: 'https://crm.example.com'));
 
       expect(config.crmBaseUrl.toString(), 'https://crm.example.com/');
       expect(config.username, 'device');
@@ -60,6 +59,16 @@ void main() {
       expect(config.notificationsEnabled, isTrue);
       expect(config.ntfyTopic, 'kiosK2');
       expect(config.maxGetRetries, 2);
+      expect(config.manualEntryEnabled, isTrue);
+      expect(config.manualEntryVisible, isFalse);
+    });
+
+    test('membaca manual_entry_visible', () {
+      final visible = parse(baseJson()..['manual_entry_visible'] = true);
+      final hidden = parse(baseJson()..['manual_entry_visible'] = false);
+
+      expect(visible.manualEntryVisible, isTrue);
+      expect(hidden.manualEntryVisible, isFalse);
     });
 
     test('menolak URL CRM yang tidak valid', () {
@@ -83,11 +92,7 @@ void main() {
     test('menolak ambang di luar rentang 0..1', () {
       expect(
         () => parse(
-          baseJson(
-            thresholds: <String, dynamic>{
-              'min_eye_contrast': 2.0,
-            },
-          ),
+          baseJson(thresholds: <String, dynamic>{'min_eye_contrast': 2.0}),
         ),
         throwsA(isA<ConfigException>()),
       );
@@ -108,8 +113,7 @@ void main() {
     });
 
     test('memuat file contoh konfigurasi', () {
-      final config =
-          AppConfig.loadFromFile('config/kiosk_config.example.json');
+      final config = AppConfig.loadFromFile('config/kiosk_config.example.json');
 
       expect(config.version, 1);
       expect(config.crmBaseUrl.host, '127.0.0.1');

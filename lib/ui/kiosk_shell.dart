@@ -15,6 +15,7 @@ import 'screens/validating_screen.dart';
 import 'screens/verify_screen.dart';
 import 'widgets/hidden_code_input.dart';
 import 'widgets/kiosk_video_player.dart';
+import 'widgets/visible_code_input.dart';
 
 class KioskShell extends StatelessWidget {
   const KioskShell({
@@ -41,8 +42,11 @@ class KioskShell extends StatelessWidget {
       ]),
       builder: (context, _) {
         final screen = _screenFor(context);
-        final showHiddenInput = controller.phase == KioskPhase.idle &&
+        final showManualInput =
+            controller.phase == KioskPhase.idle &&
             controller.config.manualEntryEnabled;
+        final showHiddenInput =
+            showManualInput && !controller.config.manualEntryVisible;
         return Stack(
           children: <Widget>[
             Positioned.fill(child: screen),
@@ -66,11 +70,17 @@ class KioskShell extends StatelessWidget {
 
     switch (controller.phase) {
       case KioskPhase.idle:
+        final showVisibleInput =
+            controller.config.manualEntryEnabled &&
+            controller.config.manualEntryVisible;
         return IdleScreen(
           onClose: onClose,
           video: media == null
               ? null
               : KioskVideoPlayer(controller: media!.videoController),
+          manualInput: showVisibleInput
+              ? VisibleCodeInput(onSubmit: controller.scan)
+              : null,
         );
       case KioskPhase.verifying:
         return LoadingScreen(
@@ -171,10 +181,7 @@ class KioskShell extends StatelessWidget {
           onClose: onClose,
         );
       case KioskPhase.denied:
-        return DeniedScreen(
-          visitor: controller.visitor,
-          onClose: onClose,
-        );
+        return DeniedScreen(visitor: controller.visitor, onClose: onClose);
       case KioskPhase.error:
         return ErrorScreen(
           message: controller.errorMessage ?? 'Unexpected error.',

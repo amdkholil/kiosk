@@ -61,6 +61,7 @@ if ($Mode -eq 'read') {
 
     $fullscreen = [bool](Get-ConfigValue $config 'fullscreen' $true)
     $manualEntry = [bool](Get-ConfigValue $config 'manual_entry_enabled' $true)
+    $manualEntryVisible = [bool](Get-ConfigValue $config 'manual_entry_visible' $false)
     $cameraIndex = Get-ConfigValue $config 'camera_index' 0
 
     $lines = @(
@@ -71,7 +72,8 @@ if ($Mode -eq 'read') {
         ('scanner_port=' + (ConvertTo-IniValue (Get-ConfigValue $config 'scanner_port' ''))),
         ('camera_index=' + (ConvertTo-IniValue $cameraIndex)),
         ('fullscreen=' + $(if ($fullscreen) { '1' } else { '0' })),
-        ('manual_entry_enabled=' + $(if ($manualEntry) { '1' } else { '0' }))
+        ('manual_entry_enabled=' + $(if ($manualEntry) { '1' } else { '0' })),
+        ('manual_entry_visible=' + $(if ($manualEntryVisible) { '1' } else { '0' }))
     )
 
     $encoding = New-Object System.Text.UnicodeEncoding($false, $true)
@@ -123,6 +125,7 @@ if ($Mode -eq 'write') {
         camera_index         = $cameraIndex
         fullscreen           = ([string]$values['fullscreen'] -eq '1')
         manual_entry_enabled = ([string]$values['manual_entry_enabled'] -eq '1')
+        manual_entry_visible = ([string]$values['manual_entry_visible'] -eq '1')
     }
 
     $parent = Split-Path -Parent $Path

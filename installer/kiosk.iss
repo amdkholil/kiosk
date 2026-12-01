@@ -118,6 +118,7 @@ begin
     ConfigPage.Values[4] := GetIniString('config', 'camera_index', '0', IniPath);
     OptionsPage.Values[0] := GetIniString('config', 'fullscreen', '1', IniPath) <> '0';
     OptionsPage.Values[1] := GetIniString('config', 'manual_entry_enabled', '1', IniPath) <> '0';
+    OptionsPage.Values[2] := GetIniString('config', 'manual_entry_visible', '0', IniPath) <> '0';
     Log('Config prefill berhasil');
   end
   else
@@ -153,6 +154,7 @@ begin
     False);
   OptionsPage.Add('Fullscreen');
   OptionsPage.Add('Izinkan input kode manual');
+  OptionsPage.Add('Tampilkan input kode manual (debug)');
 
   ConfigPage.Values[0] := '';
   ConfigPage.Values[1] := '';
@@ -161,6 +163,7 @@ begin
   ConfigPage.Values[4] := '0';
   OptionsPage.Values[0] := True;
   OptionsPage.Values[1] := True;
+  OptionsPage.Values[2] := False;
 
   ExtractTemporaryFile('config-tool.ps1');
 end;
@@ -243,6 +246,7 @@ var
   ResultCode: Integer;
   FullscreenValue: String;
   ManualEntryValue: String;
+  ManualEntryVisibleValue: String;
 begin
   if CurStep <> ssInstall then
     exit;
@@ -259,6 +263,9 @@ begin
   ManualEntryValue := '0';
   if OptionsPage.Values[1] then
     ManualEntryValue := '1';
+  ManualEntryVisibleValue := '0';
+  if OptionsPage.Values[2] then
+    ManualEntryVisibleValue := '1';
 
   ForceDirectories(ExpandConstant('{app}\config'));
   SetIniString('config', 'crm_base_url', Trim(ConfigPage.Values[0]), IniPath);
@@ -268,6 +275,7 @@ begin
   SetIniString('config', 'camera_index', Trim(ConfigPage.Values[4]), IniPath);
   SetIniString('config', 'fullscreen', FullscreenValue, IniPath);
   SetIniString('config', 'manual_entry_enabled', ManualEntryValue, IniPath);
+  SetIniString('config', 'manual_entry_visible', ManualEntryVisibleValue, IniPath);
 
   if not RunConfigTool('write', ConfigPath, IniPath, ResultCode) then
   begin

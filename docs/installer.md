@@ -22,7 +22,9 @@ Setiap run CI menghasilkan dua artifact:
    - scanner port, mis. `COM7` (kosongkan jika memakai scanner HID);
    - camera index, biasanya `0`.
 4. Pilih opsi **Fullscreen** dan **Izinkan input kode manual**.
-5. Selesaikan wizard.
+5. Centang **Tampilkan input kode manual (debug)** hanya jika scanner belum
+   tersedia dan kode akan diketik lewat keyboard fisik. Opsi ini default mati.
+6. Selesaikan wizard.
 
 Installer memasang aplikasi ke:
 
@@ -32,6 +34,10 @@ C:\Program Files\AREA31 Kiosk\
 
 Shortcut Start Menu dibuat otomatis. Opsi **Jalankan kiosk otomatis saat login**
 tercentang secara default dan dapat dilepas saat instalasi.
+
+Saat **Tampilkan input kode manual (debug)** aktif, field input muncul di bagian
+bawah layar idle. Nonaktifkan opsi ini untuk produksi agar tampilan kembali
+sesuai Qt.
 
 ## Lokasi config
 

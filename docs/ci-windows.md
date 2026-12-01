@@ -23,9 +23,10 @@ sukses. Artifact: `kiosk-windows-setup` Â±35,2 MB dan `kiosk-windows-portable` Â
 - Mengambil versi dari `pubspec.yaml`, lalu mengompilasi installer dengan
   **Inno Setup 6** (`ISCC.exe`).
 - Smoke test installer di runner Windows: install, upgrade dengan config lama,
-  cek shortcut/startup/Add-Remove Programs, lalu uninstall. Smoke test memakai
-  `/VERYSILENT` dengan config yang disiapkan khusus; ini bukan jalur deployment
-  yang didukung (deployment normal memakai wizard).
+  cek `manual_entry_visible` ikut tersimpan, cek shortcut/startup/Add-Remove
+  Programs, lalu uninstall. Smoke test memakai `/VERYSILENT` dengan config yang
+  disiapkan khusus; ini bukan jalur deployment yang didukung (deployment normal
+  memakai wizard).
 - Membuat `kiosk-windows-portable.zip`.
 - Memverifikasi setup, zip, isi config, dan ukuran artifact.
 - Upload artifact setup dan portable secara terpisah.

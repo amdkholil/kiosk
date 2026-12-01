@@ -29,11 +29,17 @@ class FaceThresholds {
     final source = json ?? const <String, dynamic>{};
     return FaceThresholds(
       minFaceSizeRatio: _readDouble(source, 'min_face_size_ratio', 0.08),
-      minDetectionConfidence:
-          _readDouble(source, 'min_detection_confidence', 0.5),
+      minDetectionConfidence: _readDouble(
+        source,
+        'min_detection_confidence',
+        0.5,
+      ),
       minEyeContrast: _readDouble(source, 'min_eye_contrast', 0.15),
-      minLowerFaceVisibility:
-          _readDouble(source, 'min_lower_face_visibility', 0.35),
+      minLowerFaceVisibility: _readDouble(
+        source,
+        'min_lower_face_visibility',
+        0.35,
+      ),
       uncertainBand: _readDouble(source, 'uncertain_band', 0.6),
     );
   }
@@ -74,6 +80,7 @@ class AppConfig {
     required this.requestTimeout,
     required this.maxGetRetries,
     required this.manualEntryEnabled,
+    required this.manualEntryVisible,
   });
 
   final int version;
@@ -101,6 +108,7 @@ class AppConfig {
   final Duration requestTimeout;
   final int maxGetRetries;
   final bool manualEntryEnabled;
+  final bool manualEntryVisible;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final version = _readInt(json, 'version', 1);
@@ -155,9 +163,7 @@ class AppConfig {
         'mask_model_path',
         fallback: 'assets/models/face_mask.tflite',
       ),
-      thresholds: FaceThresholds.fromJson(
-        _readMap(json, 'face_thresholds'),
-      ),
+      thresholds: FaceThresholds.fromJson(_readMap(json, 'face_thresholds')),
       validationWindow: Duration(
         milliseconds: _readInt(json, 'validation_window_ms', 1800),
       ),
@@ -172,6 +178,7 @@ class AppConfig {
       ),
       maxGetRetries: _readInt(json, 'max_get_retries', 2),
       manualEntryEnabled: _readBool(json, 'manual_entry_enabled', true),
+      manualEntryVisible: _readBool(json, 'manual_entry_visible', false),
     );
     config.validate();
     return config;
@@ -243,11 +250,7 @@ void _requireUnitRange(String field, double value) {
   }
 }
 
-String _readString(
-  Map<String, dynamic> json,
-  String key, {
-  String? fallback,
-}) {
+String _readString(Map<String, dynamic> json, String key, {String? fallback}) {
   final value = json[key];
   if (value is String && value.trim().isNotEmpty) {
     return value.trim();
