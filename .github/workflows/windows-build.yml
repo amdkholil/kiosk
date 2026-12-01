@@ -148,13 +148,19 @@ jobs:
           $configDir = Join-Path $appDir 'config'
           $configPath = Join-Path $configDir 'kiosk_config.json'
           $setupPath = (Resolve-Path "dist/AREA31-Kiosk-Setup-$env:APP_VERSION.exe").Path
-          $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
+          $setupLog = Join-Path $env:RUNNER_TEMP 'kiosk-setup.log'
+          $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$setupLog")
           $startMenu = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\AREA31 Kiosk\AREA31 Kiosk.lnk'
           $startup = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\StartUp\AREA31 Kiosk.lnk'
 
           function Install-Kiosk {
             $process = Start-Process -FilePath $setupPath -ArgumentList $setupArgs -Wait -PassThru
             if ($process.ExitCode -ne 0) {
+              if (Test-Path $setupLog) {
+                Write-Host '--- Setup log ---'
+                Get-Content $setupLog -Tail 200
+                Write-Host '--- End setup log ---'
+              }
               throw "Setup gagal dengan exit $($process.ExitCode)"
             }
           }

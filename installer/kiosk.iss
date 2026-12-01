@@ -88,6 +88,7 @@ begin
     ' -Path "' + ConfigPath + '" -IniPath "' + IniPath + '"';
   Result := Exec(PowerShell, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := Result and (ResultCode = 0);
+  Log('config-tool ' + Mode + ' exit=' + IntToStr(ResultCode));
 end;
 
 procedure InitializeWizard;
@@ -128,6 +129,7 @@ begin
   ConfigPath := ExpandConstant('{app}\config\kiosk_config.json');
   IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
   ExtractTemporaryFile('config-tool.ps1');
+  Log('Config lama: ' + ConfigPath);
   if FileExists(ConfigPath) then
   begin
     if RunConfigTool('read', ConfigPath, IniPath, ResultCode) and FileExists(IniPath) then
@@ -139,10 +141,12 @@ begin
       ConfigPage.Values[4] := GetIniString('config', 'camera_index', '0', IniPath);
       OptionsPage.Values[0] := GetIniString('config', 'fullscreen', '1', IniPath) <> '0';
       OptionsPage.Values[1] := GetIniString('config', 'manual_entry_enabled', '1', IniPath) <> '0';
+      Log('Config prefill berhasil');
     end
     else
     begin
       ConfigReadFailed := True;
+      Log('Config prefill gagal');
       MsgBox(
         'Config lama tidak dapat dibaca. Nilai default akan dipakai; ' +
         'config lama hanya ditimpa setelah Anda mengonfirmasi di halaman berikutnya.',
@@ -217,6 +221,7 @@ begin
 
   ConfigPath := ExpandConstant('{app}\config\kiosk_config.json');
   IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
+  Log('Menulis config: ' + ConfigPath);
 
   FullscreenValue := '0';
   if OptionsPage.Values[0] then
