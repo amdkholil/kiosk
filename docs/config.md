@@ -20,6 +20,19 @@ cp config/kiosk_config.example.json config/kiosk_config.json
 
 > `config/kiosk_config.json` tidak boleh di-commit karena memuat kredensial perangkat.
 
+## Di instalasi Windows
+
+Installer menulis config ke:
+
+```text
+C:\Program Files\AREA31 Kiosk\config\kiosk_config.json
+```
+
+Folder `Program Files` hanya bisa diedit dengan hak administrator. Config
+disimpan plaintext karena dibaca langsung oleh aplikasi; batasi akses user
+kiosk dan jangan membagikan file ini. Saat upgrade, installer mengisi wizard
+dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
+
 ## Field
 
 | Field | Wajib | Default | Keterangan |

@@ -15,6 +15,7 @@ build/
 
 # Windows build artifacts
 windows/flutter/ephemeral/
+dist/
 
 # Local secrets and config
 config/kiosk_config.json

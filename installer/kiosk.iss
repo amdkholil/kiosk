@@ -76,6 +76,7 @@ var
   OptionsPage: TInputOptionWizardPage;
   ConfigReadFailed: Boolean;
   ConfigOverwriteConfirmed: Boolean;
+  PrefillLoaded: Boolean;
 
 function RunConfigTool(const Mode, ConfigPath, IniPath: String; var ResultCode: Integer): Boolean;
 var
@@ -91,11 +92,45 @@ begin
   Log('config-tool ' + Mode + ' exit=' + IntToStr(ResultCode));
 end;
 
-procedure InitializeWizard;
+procedure LoadPreviousConfig;
 var
   ConfigPath: String;
   IniPath: String;
   ResultCode: Integer;
+begin
+  if PrefillLoaded then
+    exit;
+  PrefillLoaded := True;
+
+  ConfigPath := AddBackslash(WizardDirValue) + 'config\kiosk_config.json';
+  IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
+  Log('Config lama: ' + ConfigPath);
+  if not FileExists(ConfigPath) then
+    exit;
+
+  if RunConfigTool('read', ConfigPath, IniPath, ResultCode) and FileExists(IniPath) then
+  begin
+    ConfigPage.Values[0] := GetIniString('config', 'crm_base_url', '', IniPath);
+    ConfigPage.Values[1] := GetIniString('config', 'username', '', IniPath);
+    ConfigPage.Values[2] := GetIniString('config', 'password', '', IniPath);
+    ConfigPage.Values[3] := GetIniString('config', 'scanner_port', '', IniPath);
+    ConfigPage.Values[4] := GetIniString('config', 'camera_index', '0', IniPath);
+    OptionsPage.Values[0] := GetIniString('config', 'fullscreen', '1', IniPath) <> '0';
+    OptionsPage.Values[1] := GetIniString('config', 'manual_entry_enabled', '1', IniPath) <> '0';
+    Log('Config prefill berhasil');
+  end
+  else
+  begin
+    ConfigReadFailed := True;
+    Log('Config prefill gagal');
+    SuppressibleMsgBox(
+      'Config lama tidak dapat dibaca. Nilai default akan dipakai; ' +
+      'config lama hanya ditimpa setelah Anda mengonfirmasi di halaman berikutnya.',
+      mbError, MB_OK, IDOK);
+  end;
+end;
+
+procedure InitializeWizard;
 begin
   ConfigPage := CreateInputQueryPage(
     wpSelectDir,
@@ -126,33 +161,7 @@ begin
   OptionsPage.Values[0] := True;
   OptionsPage.Values[1] := True;
 
-  ConfigPath := ExpandConstant('{app}\config\kiosk_config.json');
-  IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
   ExtractTemporaryFile('config-tool.ps1');
-  Log('Config lama: ' + ConfigPath);
-  if FileExists(ConfigPath) then
-  begin
-    if RunConfigTool('read', ConfigPath, IniPath, ResultCode) and FileExists(IniPath) then
-    begin
-      ConfigPage.Values[0] := GetIniString('config', 'crm_base_url', '', IniPath);
-      ConfigPage.Values[1] := GetIniString('config', 'username', '', IniPath);
-      ConfigPage.Values[2] := GetIniString('config', 'password', '', IniPath);
-      ConfigPage.Values[3] := GetIniString('config', 'scanner_port', '', IniPath);
-      ConfigPage.Values[4] := GetIniString('config', 'camera_index', '0', IniPath);
-      OptionsPage.Values[0] := GetIniString('config', 'fullscreen', '1', IniPath) <> '0';
-      OptionsPage.Values[1] := GetIniString('config', 'manual_entry_enabled', '1', IniPath) <> '0';
-      Log('Config prefill berhasil');
-    end
-    else
-    begin
-      ConfigReadFailed := True;
-      Log('Config prefill gagal');
-      MsgBox(
-        'Config lama tidak dapat dibaca. Nilai default akan dipakai; ' +
-        'config lama hanya ditimpa setelah Anda mengonfirmasi di halaman berikutnya.',
-        mbError, MB_OK);
-    end;
-  end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -163,6 +172,11 @@ var
   CameraIndex: Integer;
 begin
   Result := True;
+  if CurPageID = wpSelectDir then
+  begin
+    LoadPreviousConfig;
+    exit;
+  end;
   if CurPageID <> ConfigPage.ID then
     exit;
 
@@ -197,9 +211,9 @@ begin
 
   if ConfigReadFailed and (not ConfigOverwriteConfirmed) then
   begin
-    if MsgBox(
+    if SuppressibleMsgBox(
       'Config lama tidak dapat dibaca. Lanjutkan dan timpa config lama dengan nilai baru?',
-      mbConfirmation, MB_YESNO) <> IDYES then
+      mbConfirmation, MB_YESNO, IDNO) <> IDYES then
     begin
       Result := False;
       exit;
@@ -218,6 +232,8 @@ var
 begin
   if CurStep <> ssInstall then
     exit;
+
+  LoadPreviousConfig;
 
   ConfigPath := ExpandConstant('{app}\config\kiosk_config.json');
   IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
