@@ -92,7 +92,7 @@ begin
   Log('config-tool ' + Mode + ' exit=' + IntToStr(ResultCode));
 end;
 
-procedure LoadPreviousConfig;
+procedure LoadPreviousConfig(const BaseDir: String);
 var
   ConfigPath: String;
   IniPath: String;
@@ -102,7 +102,8 @@ begin
     exit;
   PrefillLoaded := True;
 
-  ConfigPath := AddBackslash(WizardDirValue) + 'config\kiosk_config.json';
+  Log('LoadPreviousConfig base=' + BaseDir);
+  ConfigPath := AddBackslash(BaseDir) + 'config\kiosk_config.json';
   IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
   Log('Config lama: ' + ConfigPath);
   if not FileExists(ConfigPath) then
@@ -174,7 +175,7 @@ begin
   Result := True;
   if CurPageID = wpSelectDir then
   begin
-    LoadPreviousConfig;
+    LoadPreviousConfig(WizardDirValue);
     exit;
   end;
   if CurPageID <> ConfigPage.ID then
@@ -188,7 +189,9 @@ begin
      ((Copy(Lowercase(Url), 1, 7) <> 'http://') and
       (Copy(Lowercase(Url), 1, 8) <> 'https://')) then
   begin
-    MsgBox('CRM Base URL wajib diisi dan harus diawali http:// atau https://.', mbError, MB_OK);
+    SuppressibleMsgBox(
+      'CRM Base URL wajib diisi dan harus diawali http:// atau https://.',
+      mbError, MB_OK, IDOK);
     Result := False;
     exit;
   end;
@@ -196,7 +199,9 @@ begin
   if ((UserName = '') and (Password <> '')) or
      ((UserName <> '') and (Password = '')) then
   begin
-    MsgBox('Username dan password harus diisi bersama atau dikosongkan bersama.', mbError, MB_OK);
+    SuppressibleMsgBox(
+      'Username dan password harus diisi bersama atau dikosongkan bersama.',
+      mbError, MB_OK, IDOK);
     Result := False;
     exit;
   end;
@@ -204,7 +209,8 @@ begin
   CameraIndex := StrToIntDef(Trim(ConfigPage.Values[4]), -1);
   if CameraIndex < 0 then
   begin
-    MsgBox('Camera Index harus berupa angka 0 atau lebih.', mbError, MB_OK);
+    SuppressibleMsgBox(
+      'Camera Index harus berupa angka 0 atau lebih.', mbError, MB_OK, IDOK);
     Result := False;
     exit;
   end;
@@ -233,7 +239,7 @@ begin
   if CurStep <> ssInstall then
     exit;
 
-  LoadPreviousConfig;
+  LoadPreviousConfig(ExpandConstant('{app}'));
 
   ConfigPath := ExpandConstant('{app}\config\kiosk_config.json');
   IniPath := ExpandConstant('{tmp}\kiosk_config_values.ini');
@@ -257,7 +263,8 @@ begin
 
   if not RunConfigTool('write', ConfigPath, IniPath, ResultCode) then
   begin
-    MsgBox('Gagal menulis config kiosk. Instalasi dibatalkan.', mbError, MB_OK);
+    SuppressibleMsgBox(
+      'Gagal menulis config kiosk. Instalasi dibatalkan.', mbError, MB_OK, IDOK);
     Abort;
   end;
 end;
