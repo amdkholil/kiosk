@@ -1,0 +1,26 @@
+# Dart/Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+
+# IDE
+.idea/
+.vscode/
+
+# FVM
+.fvm/
+
+# Windows build artifacts
+windows/flutter/ephemeral/
+
+# Local secrets and config
+config/kiosk_config.json
+
+# Logs
+*.log
+
+# local mpv dev files
+.mpv-dev/

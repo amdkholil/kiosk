@@ -1,0 +1,60 @@
+name: windows-build
+
+on:
+  push:
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'assets/**'
+      - 'blobs/**'
+      - 'config/**'
+      - 'windows/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Verify TFLite DLL
+        shell: pwsh
+        run: |
+          $dll = 'build/windows/x64/runner/Release/blobs/libtensorflowlite_c-win.dll'
+          if (-not (Test-Path $dll)) {
+            throw "TFLite DLL tidak ditemukan di bundle: $dll"
+          }
+          Get-Item $dll | Select-Object FullName, Length
+
+      - name: Bundle runtime config
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          New-Item -ItemType Directory -Force -Path "$release/config" | Out-Null
+          Copy-Item 'config/kiosk_config.example.json' "$release/config/kiosk_config.json"
+          Copy-Item 'config/kiosk_config.example.json' "$release/config/kiosk_config.example.json"
+          Copy-Item 'docs/config.md' "$release/config/README-config.md"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiosk-windows
+          path: build/windows/x64/runner/Release/

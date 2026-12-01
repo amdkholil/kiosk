@@ -1,0 +1,78 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:window_manager/window_manager.dart';
+
+import 'app.dart';
+import 'core/config/app_config.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
+  await windowManager.ensureInitialized();
+
+  const configPath = String.fromEnvironment(
+    'KIOSK_CONFIG',
+    defaultValue: 'config/kiosk_config.json',
+  );
+  final resolvedConfigPath = _resolveConfigPath(configPath);
+  final AppConfig config;
+  try {
+    config = AppConfig.loadFromFile(resolvedConfigPath);
+  } on ConfigException catch (error) {
+    runApp(ConfigErrorApp(message: error.message));
+    return;
+  } catch (error) {
+    runApp(ConfigErrorApp(message: error.toString()));
+    return;
+  }
+
+  final options = WindowOptions(
+    size: const Size(768, 1366),
+    center: true,
+    title: 'AREA31 - ACCESS',
+    backgroundColor: const Color(0xFF1F1000),
+    titleBarStyle: TitleBarStyle.hidden,
+    fullScreen: config.fullscreen,
+    alwaysOnTop: config.fullscreen,
+  );
+
+  try {
+    await windowManager.waitUntilReadyToShow(options, () async {
+      await windowManager.show();
+      await windowManager.focus();
+      if (config.fullscreen) {
+        await windowManager.setFullScreen(true);
+        await windowManager.setAlwaysOnTop(true);
+      }
+    });
+  } catch (_) {
+    // Tetap jalankan aplikasi bila window manager tidak tersedia.
+  }
+
+  runApp(KioskApp(config: config));
+}
+
+/// Cari file konfigurasi relatif terhadap working directory, lalu folder exe.
+///
+/// Saat aplikasi Windows dijalankan lewat shortcut, working directory bisa
+/// berbeda dari folder aplikasi. Fallback ini membuat `config/kiosk_config.json`
+/// tetap ditemukan di samping `rebuild_flutter.exe`.
+String _resolveConfigPath(String path) {
+  if (File(path).existsSync()) {
+    return path;
+  }
+  if (File(path).isAbsolute) {
+    return path;
+  }
+  final exeDir = File(Platform.resolvedExecutable).parent;
+  final candidate = File(
+    '${exeDir.path}${Platform.pathSeparator}'
+    '${path.replaceAll('/', Platform.pathSeparator)}',
+  );
+  if (candidate.existsSync()) {
+    return candidate.path;
+  }
+  return path;
+}

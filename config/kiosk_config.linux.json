@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "crm_base_url": "http://rumahdev.area31.id:8002/",
+  "username": "demo",
+  "password": "demo",
+  "scanner_port": null,
+  "scanner_baud_rate": 9600,
+  "idle_timeout_ms": 7000,
+  "camera_index": 0,
+  "camera_width": 640,
+  "camera_height": 480,
+  "fullscreen": false,
+  "welcome_video_path": "assets/video/intro.mp4",
+  "face_detector_model_path": "assets/models/face_detection_short_range.tflite",
+  "mask_model_path": "assets/models/face_mask.tflite",
+  "face_thresholds": {
+    "min_face_size_ratio": 0.08,
+    "min_detection_confidence": 0.5,
+    "min_eye_contrast": 0.15,
+    "min_lower_face_visibility": 0.35,
+    "uncertain_band": 0.6
+  },
+  "validation_window_ms": 1800,
+  "min_validation_frames": 1,
+  "pass_ratio": 0.6,
+  "shadow_mode": false,
+  "notifications_enabled": true,
+  "ntfy_url": "https://ntfy.sh/",
+  "ntfy_topic": "kiosK2",
+  "request_timeout_ms": 8000,
+  "max_get_retries": 2,
+  "manual_entry_enabled": true
+}
