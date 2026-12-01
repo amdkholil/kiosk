@@ -8,7 +8,9 @@ on:
       - 'assets/**'
       - 'blobs/**'
       - 'config/**'
+      - 'installer/**'
       - 'windows/**'
+      - 'docs/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/windows-build.yml'
@@ -28,11 +30,70 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Test config helper
+        shell: pwsh
+        run: |
+          $testDir = Join-Path $env:RUNNER_TEMP 'kiosk-config-test'
+          New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          Copy-Item 'config/kiosk_config.example.json' "$testDir/kiosk_config.json"
+
+          function Invoke-ConfigTool {
+            param([string]$Mode, [string]$Path, [string]$IniPath)
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass `
+              -File 'installer/config-tool.ps1' `
+              -Mode $Mode -Path $Path -IniPath $IniPath
+            return $LASTEXITCODE
+          }
+
+          $code = Invoke-ConfigTool 'read' "$testDir/kiosk_config.json" "$testDir/values.ini"
+          if ($code -ne 0) { throw "helper read gagal: exit $code" }
+          $ini = Get-Content "$testDir/values.ini" -Raw
+          if ($ini -notmatch 'crm_base_url=http://127\.0\.0\.1:8002/') {
+            throw 'INI tidak memuat crm_base_url yang diharapkan.'
+          }
+
+          $code = Invoke-ConfigTool 'write' "$testDir/roundtrip.json" "$testDir/values.ini"
+          if ($code -ne 0) { throw "helper write gagal: exit $code" }
+          $roundtrip = Get-Content "$testDir/roundtrip.json" -Raw | ConvertFrom-Json
+          if ($roundtrip.crm_base_url -ne 'http://127.0.0.1:8002/') {
+            throw 'Round-trip config menghasilkan crm_base_url yang salah.'
+          }
+
+          Set-Content -LiteralPath "$testDir/broken.json" -Value '{ bukan json'
+          $code = Invoke-ConfigTool 'read' "$testDir/broken.json" "$testDir/broken.ini"
+          if ($code -ne 3) { throw "JSON rusak seharusnya exit 3, dapat $code" }
+
+          $code = Invoke-ConfigTool 'read' "$testDir/tidak-ada.json" "$testDir/missing.ini"
+          if ($code -ne 2) { throw "Config hilang seharusnya exit 2, dapat $code" }
+
+          Set-Content -LiteralPath "$testDir/empty.json" -Value '{}'
+          $code = Invoke-ConfigTool 'read' "$testDir/empty.json" "$testDir/empty.ini"
+          if ($code -ne 0) { throw "Config tanpa field seharusnya exit 0, dapat $code" }
+
       - name: Get dependencies
         run: flutter pub get
 
       - name: Analyze
         run: flutter analyze
+
+      - name: Resolve version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path 'pubspec.yaml' `
+            -Pattern '^version:\s*([0-9]+)\.([0-9]+)\.([0-9]+)(?:\+([0-9]+))?' |
+            Select-Object -First 1
+          if (-not $match) { throw 'Versi tidak ditemukan di pubspec.yaml' }
+          $version = '{0}.{1}.{2}' -f `
+            $match.Matches[0].Groups[1].Value, `
+            $match.Matches[0].Groups[2].Value, `
+            $match.Matches[0].Groups[3].Value
+          $build = $match.Matches[0].Groups[4].Value
+          if ([string]::IsNullOrWhiteSpace($build)) { $build = '0' }
+          $versionWin = '{0}.{1}' -f $version, $build
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "APP_VERSION_WIN=$versionWin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "APP_BUILD=$build" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Versi aplikasi: $version (build $build)"
 
       - name: Build Windows release
         run: flutter build windows --release
@@ -46,17 +107,86 @@ jobs:
           }
           Get-Item $dll | Select-Object FullName, Length
 
-      - name: Bundle runtime config
+      - name: Prepare release config
         shell: pwsh
         run: |
           $release = 'build/windows/x64/runner/Release'
-          New-Item -ItemType Directory -Force -Path "$release/config" | Out-Null
-          Copy-Item 'config/kiosk_config.example.json' "$release/config/kiosk_config.json"
-          Copy-Item 'config/kiosk_config.example.json' "$release/config/kiosk_config.example.json"
-          Copy-Item 'docs/config.md' "$release/config/README-config.md"
+          $config = Join-Path $release 'config'
+          New-Item -ItemType Directory -Force -Path $config | Out-Null
+          # Config nyata tidak boleh dibundel; installer menulisnya dari wizard.
+          Remove-Item (Join-Path $config 'kiosk_config.json') -Force -ErrorAction SilentlyContinue
+          Copy-Item 'config/kiosk_config.example.json' (Join-Path $config 'kiosk_config.example.json') -Force
+          if (-not (Test-Path (Join-Path $config 'kiosk_config.example.json'))) {
+            throw 'Config contoh tidak ikut ke folder release.'
+          }
+          Copy-Item 'docs/config.md' (Join-Path $config 'README-config.md') -Force
 
-      - name: Upload Windows artifact
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe tidak ditemukan: $iscc" }
+          $root = (Get-Location).Path
+          $isccArgs = @(
+            'installer/kiosk.iss',
+            "/DSourceDir=$root\build\windows\x64\runner\Release",
+            "/DOutputDir=$root\dist",
+            "/DAppVersion=$env:APP_VERSION",
+            "/DAppVersionWin=$env:APP_VERSION_WIN",
+            "/DAppBuild=$env:APP_BUILD"
+          )
+          & $iscc @isccArgs
+          if ($LASTEXITCODE -ne 0) { throw "ISCC gagal dengan exit $LASTEXITCODE" }
+          $setup = Join-Path $root "dist/AREA31-Kiosk-Setup-$env:APP_VERSION.exe"
+          if (-not (Test-Path $setup)) { throw "Setup tidak terbentuk: $setup" }
+          Get-Item $setup | Select-Object FullName, Length
+
+      - name: Create portable zip
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          $zip = 'dist/kiosk-windows-portable.zip'
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          Compress-Archive -Path "$release/*" -DestinationPath $zip -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          try {
+            $entries = $archive.Entries | ForEach-Object { $_.FullName }
+            if ($entries -contains 'config/kiosk_config.json') {
+              throw 'Portable zip memuat config nyata.'
+            }
+            if (-not ($entries -contains 'config/kiosk_config.example.json')) {
+              throw 'Portable zip tidak memuat config contoh.'
+            }
+          }
+          finally {
+            $archive.Dispose()
+          }
+          Get-Item $zip | Select-Object FullName, Length
+
+      - name: Verify distribution artifacts
+        shell: pwsh
+        run: |
+          $setup = "dist/AREA31-Kiosk-Setup-$env:APP_VERSION.exe"
+          $portable = 'dist/kiosk-windows-portable.zip'
+          foreach ($path in @($setup, $portable)) {
+            if (-not (Test-Path $path)) { throw "Artifact tidak ditemukan: $path" }
+          }
+          if ((Get-Item $setup).Length -lt 1000000) {
+            throw 'Ukuran setup tidak wajar.'
+          }
+          if ((Get-Item $portable).Length -lt 1000000) {
+            throw 'Ukuran portable zip tidak wajar.'
+          }
+
+      - name: Upload installer artifact
         uses: actions/upload-artifact@v7
         with:
-          name: kiosk-windows
-          path: build/windows/x64/runner/Release/
+          name: kiosk-windows-setup
+          path: dist/AREA31-Kiosk-Setup-*.exe
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kiosk-windows-portable
+          path: dist/kiosk-windows-portable.zip

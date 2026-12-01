@@ -2,20 +2,32 @@
 
 Workflow: `.github/workflows/windows-build.yml` (di root repo ini).
 
-Status terakhir: [run 46557313732](https://github.com/amdkholil/kiosk/actions/runs/46557313732)
-sukses, artifact `kiosk-windows` ±44,5 MB.
-
 ## Yang dilakukan
 
 - Runner `windows-2022` (Visual Studio 2022 + Windows SDK). `windows-latest`
   sudah membawa VS 2026, sedangkan Flutter 3.32 baru mengenal generator VS
   2019/2022.
 - Flutter **3.32.8** via `subosito/flutter-action` (sesuai `.fvmrc`).
+- Menguji helper config (`installer/config-tool.ps1`) untuk mode read/write,
+  config hilang, JSON rusak, dan field kosong.
 - `flutter pub get`, `flutter analyze`, `flutter build windows --release`.
 - Memverifikasi `blobs/libtensorflowlite_c-win.dll` ikut terpasang di bundle.
-- Menyertakan `config/kiosk_config.json` (dari `config/kiosk_config.example.json`)
-  dan `config/README-config.md` di samping `rebuild_flutter.exe`.
-- Upload artifact `kiosk-windows` berisi `build/windows/x64/runner/Release/`.
+- Menyiapkan `config/kiosk_config.example.json` di folder release dan memastikan
+  config nyata tidak ikut.
+- Mengambil versi dari `pubspec.yaml`, lalu mengompilasi installer dengan
+  **Inno Setup 6** (`ISCC.exe`).
+- Membuat `kiosk-windows-portable.zip`.
+- Memverifikasi setup, zip, isi config, dan ukuran artifact.
+- Upload artifact setup dan portable secara terpisah.
+
+## Artifact
+
+| Artifact | Isi |
+|---|---|
+| `kiosk-windows-setup` | `AREA31-Kiosk-Setup-<versi>.exe` |
+| `kiosk-windows-portable` | `kiosk-windows-portable.zip` |
+
+Versi diambil dari `pubspec.yaml` (`version: 1.0.0+1` → setup `1.0.0`, build `1`).
 
 ## TFLite DLL
 
@@ -40,17 +52,25 @@ ke bundle, dan workflow akan gagal bila DLL tidak ikut terpasang.
 
 ## Setelah artifact diunduh
 
-1. Ekstrak artifact `kiosk-windows`.
-2. Sesuaikan `config/kiosk_config.json` (URL CRM, username/password, scanner,
-   kamera, fullscreen). Lihat `config/README-config.md`.
-3. Jalankan `rebuild_flutter.exe`.
+Untuk instalasi normal:
 
-Aplikasi mencari konfigurasi di working directory, lalu di folder exe, jadi
-shortcut dengan "Start in" berbeda tetap menemukan `config/kiosk_config.json`.
+1. Unduh artifact `kiosk-windows-setup`.
+2. Jalankan `AREA31-Kiosk-Setup-<versi>.exe` sebagai administrator.
+3. Isi wizard konfigurasi.
+4. Lihat `docs/installer.md` untuk detail upgrade, uninstall, dan rollback.
+
+Untuk portable:
+
+1. Unduh artifact `kiosk-windows-portable`.
+2. Ekstrak `kiosk-windows-portable.zip`.
+3. Salin `config/kiosk_config.example.json` menjadi `config/kiosk_config.json`.
+4. Edit nilainya, lalu jalankan `rebuild_flutter.exe`.
 
 ## Catatan
 
 - **Golden test tidak dijalankan di Windows** karena rendering font berbeda;
   jalankan golden di Linux.
 - CI hanya **build**, bukan uji kamera/scanner/TFLite di perangkat.
-- Code signing opsional; tanpa sertifikat, Windows SmartScreen akan memperingatkan.
+- Installer belum ditandatangani; Windows SmartScreen dapat memperingatkan.
+- Wizard memakai bahasa Indonesia (`installer/Indonesian.isl`).
+- Artifact publik tidak memuat kredensial; config nyata ditulis saat instalasi.

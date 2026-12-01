@@ -1,0 +1,110 @@
+# Installer Windows
+
+Installer dibuat otomatis oleh workflow Windows dan menghasilkan satu
+`AREA31-Kiosk-Setup-<versi>.exe`.
+
+## Artifact
+
+Setiap run CI menghasilkan dua artifact:
+
+| Artifact | Isi |
+|---|---|
+| `kiosk-windows-setup` | `AREA31-Kiosk-Setup-<versi>.exe` |
+| `kiosk-windows-portable` | `kiosk-windows-portable.zip` |
+
+## Instalasi
+
+1. Unduh artifact `kiosk-windows-setup`.
+2. Jalankan `AREA31-Kiosk-Setup-<versi>.exe` sebagai administrator.
+3. Isi halaman **Konfigurasi Kiosk**:
+   - CRM Base URL, mis. `http://rumahdev.area31.id:8002/`;
+   - username dan password perangkat (kosongkan keduanya jika CRM tanpa auth);
+   - scanner port, mis. `COM7` (kosongkan jika memakai scanner HID);
+   - camera index, biasanya `0`.
+4. Pilih opsi **Fullscreen** dan **Izinkan input kode manual**.
+5. Selesaikan wizard.
+
+Installer memasang aplikasi ke:
+
+```text
+C:\Program Files\AREA31 Kiosk\
+```
+
+Shortcut Start Menu dibuat otomatis. Opsi **Jalankan kiosk otomatis saat login**
+tercentang secara default dan dapat dilepas saat instalasi.
+
+## Lokasi config
+
+Config perangkat disimpan di:
+
+```text
+C:\Program Files\AREA31 Kiosk\config\kiosk_config.json
+```
+
+Aplikasi membaca file ini dari folder exe, jadi shortcut dengan working
+directory berbeda tetap menemukannya.
+
+Field lain yang tidak ditanyakan wizard memakai default aplikasi. Lihat
+`config/README-config.md` atau `docs/config.md` untuk daftar lengkap.
+
+## Upgrade
+
+Jalankan installer versi baru. Installer akan:
+
+1. membaca `config/kiosk_config.json` lama;
+2. mengisi wizard dengan nilai lama;
+3. menimpa config dengan nilai yang diselesaikan di wizard.
+
+Periksa kembali URL dan kredensial sebelum menekan Install. Jika config lama
+rusak, installer menampilkan peringatan dan meminta konfirmasi sebelum menimpa.
+
+## Uninstall
+
+Gunakan **Apps & features** / **Add or remove programs**, atau jalankan
+`unins000.exe` di folder instalasi. Uninstaller menghapus aplikasi, shortcut,
+entri startup, dan `config/kiosk_config.json`.
+
+## Portable
+
+`kiosk-windows-portable.zip` berisi folder aplikasi tanpa installer. Cocok untuk
+testing atau rollback.
+
+1. Ekstrak zip ke folder yang diinginkan.
+2. Salin `config/kiosk_config.example.json` menjadi `config/kiosk_config.json`.
+3. Edit nilainya, lalu jalankan `rebuild_flutter.exe`.
+
+Portable tidak membuat shortcut atau autostart. Zip hanya membawa config contoh,
+bukan kredensial asli.
+
+## Keamanan dan keterbatasan
+
+- `config/kiosk_config.json` disimpan **plaintext** karena aplikasi membacanya
+  langsung dari disk. Batasi akses user kiosk dan jangan membagikan file ini.
+- Folder `Program Files` hanya bisa diedit dengan hak administrator.
+- Installer belum ditandatangani (code signing). Windows SmartScreen dapat
+  menampilkan peringatan; pilih **More info → Run anyway** hanya untuk file yang
+  berasal dari artifact CI resmi.
+- Antivirus dapat memindai artefak lebih lambat karena ukuran installer besar.
+
+## Build lokal (Windows)
+
+```powershell
+flutter build windows --release
+$release = "build\windows\x64\runner\Release"
+New-Item -ItemType Directory -Force "$release\config" | Out-Null
+Copy-Item "config\kiosk_config.example.json" "$release\config\kiosk_config.example.json" -Force
+Copy-Item "docs\config.md" "$release\config\README-config.md" -Force
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\kiosk.iss `
+  "/DSourceDir=$PWD\$release" `
+  "/DOutputDir=$PWD\dist" `
+  /DAppVersion=1.0.0 `
+  /DAppVersionWin=1.0.0.1 `
+  /DAppBuild=1
+```
+
+Hasilnya ada di `dist\AREA31-Kiosk-Setup-1.0.0.exe`.
+
+## Terjemahan wizard
+
+`installer/Indonesian.isl` berasal dari terjemahan tidak resmi Inno Setup
+(Indonesian, oleh MozaikTM, diperbarui Edward Tie). Lisensi mengikuti Inno Setup.
