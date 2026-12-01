@@ -173,8 +173,8 @@ var
   CameraIndex: Integer;
 begin
   Result := True;
-  { Halaman wizard tidak ditampilkan pada mode senyap; config dimuat dan
-    divalidasi di CurStepChanged(ssInstall) saat {app} sudah siap. }
+  // Halaman wizard tidak ditampilkan pada mode senyap; config dimuat dan
+  // divalidasi di CurStepChanged(ssInstall) saat direktori aplikasi sudah siap.
   if WizardSilent() then
     exit;
   if CurPageID = wpSelectDir then
