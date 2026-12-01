@@ -10,7 +10,6 @@ on:
       - 'config/**'
       - 'installer/**'
       - 'windows/**'
-      - 'docs/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/windows-build.yml'
