@@ -106,6 +106,34 @@ jobs:
           }
           Get-Item $dll | Select-Object FullName, Length
 
+      - name: Bundle VC++ runtime
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          $runtimeDlls = @(
+            'msvcp140.dll',
+            'msvcp140_1.dll',
+            'msvcp140_2.dll',
+            'msvcp140_atomic_wait.dll',
+            'msvcp140_codecvt_ids.dll',
+            'vcruntime140.dll',
+            'vcruntime140_1.dll',
+            'vcruntime140_threads.dll',
+            'concrt140.dll'
+          )
+          foreach ($name in $runtimeDlls) {
+            $source = Join-Path $env:SystemRoot "System32/$name"
+            if (Test-Path $source) {
+              Copy-Item $source (Join-Path $release $name) -Force
+            }
+          }
+          foreach ($required in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+            $path = Join-Path $release $required
+            if (-not (Test-Path $path)) {
+              throw "VC++ runtime tidak ditemukan: $required"
+            }
+          }
+
       - name: Prepare release config
         shell: pwsh
         run: |
@@ -180,6 +208,11 @@ jobs:
           if (-not (Test-Path (Join-Path $appDir 'rebuild_flutter.exe'))) {
             throw 'Aplikasi tidak terpasang.'
           }
+          foreach ($dll in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+            if (-not (Test-Path (Join-Path $appDir $dll))) {
+              throw "Runtime VC++ tidak terpasang: $dll"
+            }
+          }
           $installed = Read-InstalledConfig
           if ($installed.crm_base_url -ne 'http://127.0.0.1:8002/') {
             throw 'Config hasil instalasi tidak memakai crm_base_url awal.'
@@ -247,6 +280,11 @@ jobs:
             }
             if (-not ($entries -contains 'config/kiosk_config.example.json')) {
               throw 'Portable zip tidak memuat config contoh.'
+            }
+            foreach ($dll in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+              if (-not ($entries -contains $dll)) {
+                throw "Portable zip tidak memuat runtime VC++: $dll"
+              }
             }
           }
           finally {

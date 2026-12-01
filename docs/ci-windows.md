@@ -15,6 +15,9 @@ sukses. Artifact: `kiosk-windows-setup` Â±35,2 MB dan `kiosk-windows-portable` Â
   config hilang, JSON rusak, dan field kosong.
 - `flutter pub get`, `flutter analyze`, `flutter build windows --release`.
 - Memverifikasi `blobs/libtensorflowlite_c-win.dll` ikut terpasang di bundle.
+- Menyalin runtime Visual C++ (`msvcp140.dll`, `vcruntime140.dll`,
+  `vcruntime140_1.dll`, dll.) ke folder release agar portable dan installer
+  berjalan tanpa VC++ Redistributable terpisah.
 - Menyiapkan `config/kiosk_config.example.json` di folder release dan memastikan
   config nyata tidak ikut.
 - Mengambil versi dari `pubspec.yaml`, lalu mengompilasi installer dengan

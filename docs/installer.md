@@ -64,6 +64,25 @@ Gunakan **Apps & features** / **Add or remove programs**, atau jalankan
 `unins000.exe` di folder instalasi. Uninstaller menghapus aplikasi, shortcut,
 entri startup, dan `config/kiosk_config.json`.
 
+## Runtime Visual C++
+
+Build sudah menyertakan runtime Visual C++ di folder aplikasi:
+
+```text
+msvcp140.dll
+msvcp140_1.dll
+msvcp140_2.dll
+vcruntime140.dll
+vcruntime140_1.dll
+concrt140.dll
+```
+
+Jadi installer dan portable tidak membutuhkan instalasi **Visual C++
+Redistributable** terpisah. DLL tersebut berasal dari paket redistribusi
+Microsoft Visual C++ di mesin build dan disalin app-local. Jika muncul error
+`MSVCP140.dll was not found`, pastikan file DLL tersebut ada di folder yang sama
+dengan `rebuild_flutter.exe`.
+
 ## Portable
 
 `kiosk-windows-portable.zip` berisi folder aplikasi tanpa installer. Cocok untuk
