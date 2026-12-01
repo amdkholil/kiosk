@@ -141,6 +141,87 @@ jobs:
           if (-not (Test-Path $setup)) { throw "Setup tidak terbentuk: $setup" }
           Get-Item $setup | Select-Object FullName, Length
 
+      - name: Smoke test installer
+        shell: pwsh
+        run: |
+          $appDir = Join-Path $env:ProgramFiles 'AREA31 Kiosk'
+          $configDir = Join-Path $appDir 'config'
+          $configPath = Join-Path $configDir 'kiosk_config.json'
+          $setupPath = (Resolve-Path "dist/AREA31-Kiosk-Setup-$env:APP_VERSION.exe").Path
+          $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
+          $startMenu = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\AREA31 Kiosk\AREA31 Kiosk.lnk'
+          $startup = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\StartUp\AREA31 Kiosk.lnk'
+
+          function Install-Kiosk {
+            $process = Start-Process -FilePath $setupPath -ArgumentList $setupArgs -Wait -PassThru
+            if ($process.ExitCode -ne 0) {
+              throw "Setup gagal dengan exit $($process.ExitCode)"
+            }
+          }
+
+          function Read-InstalledConfig {
+            if (-not (Test-Path $configPath)) {
+              throw "Config tidak ditemukan setelah instalasi: $configPath"
+            }
+            return Get-Content $configPath -Raw | ConvertFrom-Json
+          }
+
+          New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+          $seed = Get-Content 'config/kiosk_config.example.json' -Raw | ConvertFrom-Json
+          $seed | Add-Member -NotePropertyName legacy_marker -NotePropertyValue 'remove-me'
+          $seed | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $configPath -Encoding utf8
+
+          Install-Kiosk
+          if (-not (Test-Path (Join-Path $appDir 'rebuild_flutter.exe'))) {
+            throw 'Aplikasi tidak terpasang.'
+          }
+          $installed = Read-InstalledConfig
+          if ($installed.crm_base_url -ne 'http://127.0.0.1:8002/') {
+            throw 'Config hasil instalasi tidak memakai crm_base_url awal.'
+          }
+          if ($null -ne $installed.PSObject.Properties['legacy_marker']) {
+            throw 'Config tidak ditulis ulang oleh installer.'
+          }
+          foreach ($shortcut in @($startMenu, $startup)) {
+            if (-not (Test-Path $shortcut)) { throw "Shortcut tidak dibuat: $shortcut" }
+          }
+
+          $uninstallEntry = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
+            Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq 'AREA31 Kiosk' } |
+            Select-Object -First 1
+          if (-not $uninstallEntry) { throw 'Entri Add/Remove Programs tidak ditemukan.' }
+          $uninstallProps = Get-ItemProperty $uninstallEntry.PSPath
+          if ($uninstallProps.DisplayVersion -ne $env:APP_VERSION) {
+            throw "DisplayVersion salah: $($uninstallProps.DisplayVersion)"
+          }
+
+          $installed.crm_base_url = 'http://upgrade.test/'
+          $installed | Add-Member -NotePropertyName legacy_marker -NotePropertyValue 'remove-me' -Force
+          $installed | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $configPath -Encoding utf8
+          Install-Kiosk
+          $upgraded = Read-InstalledConfig
+          if ($upgraded.crm_base_url -ne 'http://upgrade.test/') {
+            throw 'Upgrade tidak mempertahankan nilai config lama sebagai prefill.'
+          }
+          if ($null -ne $upgraded.PSObject.Properties['legacy_marker']) {
+            throw 'Upgrade tidak menulis ulang config.'
+          }
+
+          $uninstaller = Join-Path $appDir 'unins000.exe'
+          if (-not (Test-Path $uninstaller)) { throw 'Uninstaller tidak ditemukan.' }
+          $process = Start-Process -FilePath $uninstaller `
+            -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "Uninstaller gagal dengan exit $($process.ExitCode)"
+          }
+          if (Test-Path $configPath) { throw 'Config tidak dihapus saat uninstall.' }
+          foreach ($shortcut in @($startMenu, $startup)) {
+            if (Test-Path $shortcut) { throw "Shortcut tidak dihapus: $shortcut" }
+          }
+          $remaining = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
+            Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq 'AREA31 Kiosk' }
+          if ($remaining) { throw 'Entri uninstall masih ada.' }
+
       - name: Create portable zip
         shell: pwsh
         run: |
