@@ -2,9 +2,14 @@
 
 Workflow: `.github/workflows/windows-build.yml` (di root repo ini).
 
+Status terakhir: [run 46557313732](https://github.com/amdkholil/kiosk/actions/runs/46557313732)
+sukses, artifact `kiosk-windows` ±44,5 MB.
+
 ## Yang dilakukan
 
-- Runner `windows-latest` (Visual Studio 2022 + Windows SDK).
+- Runner `windows-2022` (Visual Studio 2022 + Windows SDK). `windows-latest`
+  sudah membawa VS 2026, sedangkan Flutter 3.32 baru mengenal generator VS
+  2019/2022.
 - Flutter **3.32.8** via `subosito/flutter-action` (sesuai `.fvmrc`).
 - `flutter pub get`, `flutter analyze`, `flutter build windows --release`.
 - Memverifikasi `blobs/libtensorflowlite_c-win.dll` ikut terpasang di bundle.
