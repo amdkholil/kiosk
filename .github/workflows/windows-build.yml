@@ -192,11 +192,13 @@ jobs:
             if (-not (Test-Path $shortcut)) { throw "Shortcut tidak dibuat: $shortcut" }
           }
 
-          $uninstallEntry = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
-            Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq 'AREA31 Kiosk' } |
+          $uninstallEntry = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+            Where-Object {
+              (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -eq 'AREA31 Kiosk'
+            } |
             Select-Object -First 1
           if (-not $uninstallEntry) { throw 'Entri Add/Remove Programs tidak ditemukan.' }
-          $uninstallProps = Get-ItemProperty $uninstallEntry.PSPath
+          $uninstallProps = Get-ItemProperty $uninstallEntry.PSPath -ErrorAction SilentlyContinue
           if ($uninstallProps.DisplayVersion -ne $env:APP_VERSION) {
             throw "DisplayVersion salah: $($uninstallProps.DisplayVersion)"
           }
@@ -224,8 +226,10 @@ jobs:
           foreach ($shortcut in @($startMenu, $startup)) {
             if (Test-Path $shortcut) { throw "Shortcut tidak dihapus: $shortcut" }
           }
-          $remaining = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
-            Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq 'AREA31 Kiosk' }
+          $remaining = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+            Where-Object {
+              (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -eq 'AREA31 Kiosk'
+            }
           if ($remaining) { throw 'Entri uninstall masih ada.' }
 
       - name: Create portable zip

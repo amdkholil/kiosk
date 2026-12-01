@@ -178,6 +178,10 @@ begin
     LoadPreviousConfig(WizardDirValue);
     exit;
   end;
+
+  if not PrefillLoaded then
+    LoadPreviousConfig(ExpandConstant('{app}'));
+
   if CurPageID <> ConfigPage.ID then
     exit;
 

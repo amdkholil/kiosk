@@ -16,6 +16,8 @@ Workflow: `.github/workflows/windows-build.yml` (di root repo ini).
   config nyata tidak ikut.
 - Mengambil versi dari `pubspec.yaml`, lalu mengompilasi installer dengan
   **Inno Setup 6** (`ISCC.exe`).
+- Smoke test installer di runner Windows: install, upgrade dengan config lama,
+  cek shortcut/startup/Add-Remove Programs, lalu uninstall.
 - Membuat `kiosk-windows-portable.zip`.
 - Memverifikasi setup, zip, isi config, dan ukuran artifact.
 - Upload artifact setup dan portable secara terpisah.
