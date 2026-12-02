@@ -3,6 +3,16 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.0.2] - 2026-12-02
+
+### Fixed
+
+- Fullscreen di Windows kini diterapkan setelah window benar-benar tampil,
+  diverifikasi lewat `isFullScreen`, diulang setelah frame pertama dan 2 detik
+  kemudian, serta `alwaysOnTop` dipasang setelah fullscreen. Sebelumnya
+  `fullScreen` pada `WindowOptions` bisa diabaikan/di-reset Windows sehingga
+  kiosk tampil sebagai window 768x1366.
+
 ## [2.0.1] - 2026-12-02
 
 Rilis ini mengganti tampilan kiosk lama (paritas Qt) dengan desain dark amber

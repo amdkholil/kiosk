@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -36,8 +37,10 @@ Future<void> main() async {
     title: 'AREA31 - ACCESS',
     backgroundColor: KioskPalette.background,
     titleBarStyle: TitleBarStyle.hidden,
-    fullScreen: config.fullscreen,
-    alwaysOnTop: config.fullscreen,
+    // Fullscreen diterapkan setelah window tampil; kombinasi opsi awal +
+    // setFullScreen kadang diabaikan/reset oleh Windows.
+    fullScreen: false,
+    alwaysOnTop: false,
   );
 
   try {
@@ -45,15 +48,30 @@ Future<void> main() async {
       await windowManager.show();
       await windowManager.focus();
       if (config.fullscreen) {
-        await windowManager.setFullScreen(true);
-        await windowManager.setAlwaysOnTop(true);
+        await _ensureFullscreen();
+      } else {
+        await windowManager.setSize(const Size(768, 1366));
+        await windowManager.center();
       }
     });
   } catch (_) {
     // Tetap jalankan aplikasi bila window manager tidak tersedia.
   }
 
+  if (config.fullscreen) {
+    await _ensureFullscreen();
+  }
+
   runApp(bootstrapKiosk(config));
+
+  if (config.fullscreen) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_ensureFullscreen());
+    });
+    Timer(const Duration(seconds: 2), () {
+      unawaited(_ensureFullscreen());
+    });
+  }
 
   if (Platform.isLinux) {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -87,4 +105,23 @@ String _resolveConfigPath(String path) {
     return candidate.path;
   }
   return path;
+}
+
+
+/// Terapkan fullscreen secara idempoten. Windows kadang mengabaikan
+/// `setFullScreen` bila dipanggil sebelum window benar-benar tampil/fokus,
+/// jadi statusnya diverifikasi dan dicoba ulang sekali.
+Future<void> _ensureFullscreen() async {
+  try {
+    if (!await windowManager.isFullScreen()) {
+      await windowManager.setFullScreen(true);
+    }
+    await windowManager.setAlwaysOnTop(true);
+    if (!await windowManager.isFullScreen()) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await windowManager.setFullScreen(true);
+    }
+  } catch (_) {
+    // Window manager opsional; jangan hentikan startup.
+  }
 }
