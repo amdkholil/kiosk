@@ -47,7 +47,8 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `camera_index` | tidak | `0` | Indeks kamera |
 | `camera_width` / `camera_height` | tidak | `640` / `480` | Resolusi kamera |
 | `fullscreen` | tidak | `true` | Mode fullscreen |
-| `welcome_video_path` | tidak | `assets/video/intro.mp4` | Video sambutan |
+| `welcome_video_path` | tidak | `assets/video/intro.mp4` | Fallback satu video bila `welcome_media` tidak ada/kosong (deprecated) |
+| `welcome_media` | tidak | - | Array slide media sambutan, lihat bagian Media sambutan |
 | `face_detector_model_path` | tidak | `assets/models/face_detection_short_range.tflite` | Model deteksi wajah |
 | `mask_model_path` | tidak | `assets/models/face_mask.tflite` | Model lower-face/mask |
 | `face_thresholds` | tidak | lihat contoh | Ambang visibilitas wajah |
@@ -61,6 +62,35 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `max_get_retries` | tidak | `2` | Retry maksimum untuk `GET` (bukan `PUT`) |
 | `manual_entry_enabled` | tidak | `true` | Aktifkan penangkapan input manual/scanner HID di layar idle (input tersembunyi) |
 | `manual_entry_visible` | tidak | `false` | Tampilkan field input kode yang terlihat di layar idle untuk pengujian tanpa scanner; hanya berlaku jika `manual_entry_enabled=true` |
+
+## Media sambutan
+
+`welcome_media` memutar beberapa slide berurutan di layar idle. Setiap slide:
+
+```json
+{
+  "source": "assets/video/intro.mp4",
+  "poster": "assets/images/intro_poster.jpg",
+  "title": "Welcome to AREA31",
+  "subtitle": "Scan your pass to get started",
+  "duration_ms": 12000
+}
+```
+
+| Field | Wajib | Default | Keterangan |
+|---|---|---|---|
+| `source` | ya | - | Path aset (`assets/...`), `file://`, `http(s)://`, atau path absolut |
+| `poster` | tidak | - | Gambar saat loading/transisi/gagal; mendukung format yang sama |
+| `title` / `subtitle` | tidak | teks bawaan | Overlay di kartu video |
+| `duration_ms` | tidak | `12000` | Lama slide, minimal `3000` |
+
+Aturan:
+
+- Sumber aset harus diawali `assets/`; path relatif lain ditolak.
+- `file://` dan path absolut (`D:\kiosk\a.mp4`, `/srv/kiosk/a.mp4`) dianggap wewenang admin kiosk.
+- Video HTTP yang gagal diputar diganti poster lalu dilewati setelah 5 detik.
+- Jika `welcome_media` tidak ada atau array kosong, kiosk memakai `welcome_video_path` sebagai satu slide.
+- Jika `welcome_media` berisi minimal satu slide valid, `welcome_video_path` diabaikan.
 
 ## Pemetaan dari `kiosk.ini` lama
 
@@ -84,6 +114,7 @@ Konfigurasi ditolak saat startup jika:
 - `idle_timeout_ms`, `validation_window_ms`, atau `request_timeout_ms` <= 0;
 - `min_validation_frames` < 1;
 - `pass_ratio` atau ambang wajah di luar rentang 0..1;
-- path model atau video kosong.
+- path model atau video kosong;
+- `welcome_media` bukan array, slide bukan objek, `source` kosong/tidak didukung, atau `duration_ms` < 3000.
 
 Pesan kesalahan ditampilkan di layar konfigurasi, bukan crash.

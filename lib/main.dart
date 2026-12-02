@@ -5,6 +5,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
+import 'bootstrap.dart';
+import 'core/ui/theme/design_tokens.dart';
 import 'core/config/app_config.dart';
 
 Future<void> main() async {
@@ -32,7 +34,7 @@ Future<void> main() async {
     size: const Size(768, 1366),
     center: true,
     title: 'AREA31 - ACCESS',
-    backgroundColor: const Color(0xFF1F1000),
+    backgroundColor: KioskPalette.background,
     titleBarStyle: TitleBarStyle.hidden,
     fullScreen: config.fullscreen,
     alwaysOnTop: config.fullscreen,
@@ -51,7 +53,17 @@ Future<void> main() async {
     // Tetap jalankan aplikasi bila window manager tidak tersedia.
   }
 
-  runApp(KioskApp(config: config));
+  runApp(bootstrapKiosk(config));
+
+  if (Platform.isLinux) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await windowManager.setIcon('assets/icon.png');
+      } catch (_) {
+        // Icon opsional; jangan hentikan startup bila gagal dimuat.
+      }
+    });
+  }
 }
 
 /// Cari file konfigurasi relatif terhadap working directory, lalu folder exe.

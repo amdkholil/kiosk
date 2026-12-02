@@ -66,6 +66,20 @@ Video sambutan dan audio prompt memakai `media_kit` (libmpv).
   ```
 - Di Windows, `media_kit_libs_video` membawa DLL yang diperlukan.
 
+## Icon aplikasi
+
+Di Linux, kiosk memakai `assets/icon.png` sebagai icon window dan taskbar.
+Asset tersebut ikut dibundel ke `data/flutter_assets/assets/icon.png`, lalu
+dimuat setelah window siap. Jika icon gagal dimuat, aplikasi tetap berjalan.
+
+Batasan:
+
+- Integrasi menu launcher Linux (`.desktop`, icon hicolor, `StartupWMClass`)
+  belum disertakan. Di GNOME/Wayland, dock atau menu aplikasi dapat tetap
+  memakai icon generik.
+- Windows tetap memakai `windows/runner/resources/app_icon.ico`; jalur icon
+  Linux dibatasi dengan `Platform.isLinux`.
+
 ## Catatan
 
 - Kamera demo menghasilkan JPEG sintetis (tidak memakai webcam).

@@ -11,6 +11,15 @@
   "camera_height": 480,
   "fullscreen": false,
   "welcome_video_path": "assets/video/intro.mp4",
+  "welcome_media": [
+    {
+      "source": "assets/video/intro.mp4",
+      "poster": "assets/images/intro_poster.jpg",
+      "title": "Welcome to AREA31",
+      "subtitle": "Scan your pass to get started",
+      "duration_ms": 12000
+    }
+  ],
   "face_detector_model_path": "assets/models/face_detection_short_range.tflite",
   "mask_model_path": "assets/models/face_mask.tflite",
   "face_thresholds": {

@@ -5,14 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rebuild_flutter/core/clock/clock.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/logging/redacting_logger.dart';
-import 'package:rebuild_flutter/data/crm/crm_api.dart';
-import 'package:rebuild_flutter/data/crm/dio_transport.dart';
-import 'package:rebuild_flutter/domain/checkin/kiosk_controller.dart';
-import 'package:rebuild_flutter/domain/checkin/kiosk_state.dart';
-import 'package:rebuild_flutter/domain/face/face_observation.dart';
-import 'package:rebuild_flutter/domain/face/face_visibility.dart';
-import 'package:rebuild_flutter/domain/face/multi_frame_gate.dart';
-import 'package:rebuild_flutter/domain/face/shadow_mode_recorder.dart';
+import 'package:rebuild_flutter/features/kiosk/data/crm/crm_api.dart';
+import 'package:rebuild_flutter/features/kiosk/data/crm/dio_transport.dart';
+import 'package:rebuild_flutter/features/kiosk/presentation/kiosk_cubit.dart';
+import 'package:rebuild_flutter/features/kiosk/domain/kiosk_state_machine.dart';
+import 'package:rebuild_flutter/features/face/domain/face_observation.dart';
+import 'package:rebuild_flutter/features/face/domain/face_visibility.dart';
+import 'package:rebuild_flutter/features/face/domain/multi_frame_gate.dart';
+import 'package:rebuild_flutter/features/face/domain/shadow_mode_recorder.dart';
 
 const passObservation = FaceObservation(
   faceDetected: true,
@@ -81,7 +81,7 @@ void main() {
       'max_get_retries': 0,
       'request_timeout_ms': 1000,
     });
-    final controller = KioskController(
+    final controller = KioskCubit(
       config: config,
       crmClient: CrmApi(
         config: config,
@@ -98,7 +98,7 @@ void main() {
       shadowRecorder: ShadowModeRecorder(logger: RedactingLogger()),
       autoReturnEnabled: false,
     );
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await controller.scan('V-1');
     expect(controller.phase, KioskPhase.checkinReady);

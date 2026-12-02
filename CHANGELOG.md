@@ -1,0 +1,59 @@
+# Changelog
+
+Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
+[Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
+
+## [2.0.1] - 2026-12-02
+
+Rilis ini mengganti tampilan kiosk lama (paritas Qt) dengan desain dark amber
+768x1366 dan memodernisasi arsitektur aplikasi.
+
+### Added
+
+- Desain kiosk baru: header logo AREA31, kartu video dengan slider, kartu scan
+  QR, langkah alur, dan petunjuk lokasi scanner di bawah layar.
+- Layar verifikasi baru: panduan oval wajah, kartu detail pengunjung, CTA
+  `Check In`/`Check Out` amber.
+- Modal overlay untuk loading, sukses, denied, dan error di atas layar dasar,
+  dengan scrim 72%.
+- Konfigurasi `welcome_media` berupa array slide (`source`, `poster`, `title`,
+  `subtitle`, `duration_ms`) dengan dukungan aset, `file://`, dan `http(s)://`.
+- `MediaCubit`/`MediaState` dan port `KioskPlayer` untuk pemutaran multi-video,
+  fallback poster, auto-skip, dan jeda di luar idle.
+- `KioskCubit`/`KioskState` immutable dengan `BlocObserver` (debug) dan
+  `BlocListener` untuk audio/auto-capture.
+- Struktur feature-first: `features/{kiosk,face,camera,media}` dan `core`.
+- `bootstrap.dart` sebagai composition root; `app.dart` hanya widget tree.
+- Token desain di `core/ui/theme` beserta test kontras WCAG.
+- Dokumentasi `docs/architecture.md`, `docs/ui-design.md`, dan `design/`
+  (file FigCraft + ekspor PNG).
+- Golden test untuk idle, verifikasi, dan empat modal status.
+
+### Changed
+
+- State management UI dari `ChangeNotifier` ke Cubit (`bloc`, `flutter_bloc`).
+- Idle/verifikasi memakai token dan komponen baru (`KioskButton`, `KioskCard`,
+  `KioskModalCard`, `StatusChip`).
+- `welcome_video_path` kini benar-benar dipakai sebagai fallback satu slide dan
+  ditandai deprecated.
+- Tiga file config contoh memuat `welcome_media`.
+- Area close transparan dirender sekali di `KioskShell` dan tetap aktif saat
+  modal tampil.
+
+### Removed
+
+- Acuan paritas Qt (`docs/ui-parity.md`) dan golden lama.
+- Layar penuh terpisah untuk loading/sukses/denied/error; diganti modal overlay.
+- File mati (`result_screen.dart`, `welcome_media.dart`).
+
+### Fixed
+
+- Video sambutan tidak lagi hardcode ke `assets/video/intro.mp4`.
+- Tombol dan konten modal tidak overflow pada kanvas 768x1366.
+- Denied tidak lagi memakai teks berkedip.
+
+### Upgrade notes
+
+- Config lama tetap valid: bila `welcome_media` tidak ada/kosong, kiosk memakai
+  `welcome_video_path`.
+- Build number naik menjadi `2`; installer Windows mengikuti versi `2.0.1`.

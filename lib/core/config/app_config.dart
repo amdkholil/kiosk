@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'welcome_media_item.dart';
+
 class ConfigException implements Exception {
   ConfigException(this.message);
 
@@ -67,6 +69,7 @@ class AppConfig {
     required this.cameraHeight,
     required this.fullscreen,
     required this.welcomeVideoPath,
+    required this.welcomeMedia,
     required this.faceDetectorModelPath,
     required this.maskModelPath,
     required this.thresholds,
@@ -95,6 +98,7 @@ class AppConfig {
   final int cameraHeight;
   final bool fullscreen;
   final String welcomeVideoPath;
+  final List<WelcomeMediaItem> welcomeMedia;
   final String faceDetectorModelPath;
   final String maskModelPath;
   final FaceThresholds thresholds;
@@ -134,6 +138,12 @@ class AppConfig {
       );
     }
 
+    final welcomeVideoPath = _readString(
+      json,
+      'welcome_video_path',
+      fallback: 'assets/video/intro.mp4',
+    );
+    final welcomeMedia = _readWelcomeMedia(json, welcomeVideoPath);
     final config = AppConfig(
       version: version,
       crmBaseUrl: normalizedBaseUrl,
@@ -148,11 +158,8 @@ class AppConfig {
       cameraWidth: _readInt(json, 'camera_width', 640),
       cameraHeight: _readInt(json, 'camera_height', 480),
       fullscreen: _readBool(json, 'fullscreen', true),
-      welcomeVideoPath: _readString(
-        json,
-        'welcome_video_path',
-        fallback: 'assets/video/intro.mp4',
-      ),
+      welcomeVideoPath: welcomeVideoPath,
+      welcomeMedia: welcomeMedia,
       faceDetectorModelPath: _readString(
         json,
         'face_detector_model_path',
@@ -327,4 +334,89 @@ Map<String, dynamic>? _readMap(Map<String, dynamic> json, String key) {
     return value.map((k, v) => MapEntry(k.toString(), v));
   }
   throw ConfigException('Field "$key" harus berupa objek');
+}
+
+
+List<WelcomeMediaItem> _readWelcomeMedia(
+  Map<String, dynamic> json,
+  String legacyPath,
+) {
+  final raw = json['welcome_media'];
+  if (raw == null) {
+    return <WelcomeMediaItem>[WelcomeMediaItem(source: legacyPath)];
+  }
+  if (raw is! List) {
+    throw ConfigException('Field "welcome_media" harus berupa array');
+  }
+  if (raw.isEmpty) {
+    return <WelcomeMediaItem>[WelcomeMediaItem(source: legacyPath)];
+  }
+
+  final items = <WelcomeMediaItem>[];
+  for (var index = 0; index < raw.length; index++) {
+    final entry = raw[index];
+    if (entry is! Map) {
+      throw ConfigException('Field "welcome_media[$index]" harus berupa objek');
+    }
+    final map = entry.map((k, v) => MapEntry(k.toString(), v));
+    final field = 'welcome_media[$index].source';
+    final source = _readRequiredText(map, 'source', field);
+    _validateMediaSource(source, field);
+    final durationMs = _readInt(map, 'duration_ms', 12000);
+    if (durationMs < 3000) {
+      throw ConfigException(
+        'Field "welcome_media[$index].duration_ms" harus >= 3000',
+      );
+    }
+    items.add(
+      WelcomeMediaItem(
+        source: source,
+        poster: _readOptionalText(map, 'poster'),
+        title: _readOptionalText(map, 'title'),
+        subtitle: _readOptionalText(map, 'subtitle'),
+        duration: Duration(milliseconds: durationMs),
+      ),
+    );
+  }
+  return items;
+}
+
+String _readRequiredText(
+  Map<String, dynamic> json,
+  String key,
+  String field,
+) {
+  final value = json[key];
+  if (value is String && value.trim().isNotEmpty) {
+    return value.trim();
+  }
+  throw ConfigException('Field "$field" wajib diisi');
+}
+
+String? _readOptionalText(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) {
+    return null;
+  }
+  if (value is String) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+  throw ConfigException('Field "$key" harus berupa teks');
+}
+
+void _validateMediaSource(String source, String field) {
+  final lower = source.toLowerCase();
+  if (lower.startsWith('http://') ||
+      lower.startsWith('https://') ||
+      lower.startsWith('file://') ||
+      source.startsWith('assets/')) {
+    return;
+  }
+  if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(source) || source.startsWith('/')) {
+    return;
+  }
+  throw ConfigException(
+    'Field "$field" harus berupa path aset, file, atau URL http/https',
+  );
 }

@@ -1,0 +1,1 @@
+enum KioskAction { checkin, checkout }

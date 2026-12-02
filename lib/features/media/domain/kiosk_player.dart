@@ -1,0 +1,13 @@
+/// Port pemutar media agar `MediaCubit` bisa diuji tanpa media_kit.
+abstract class KioskPlayer {
+  /// Permukaan video (mis. `VideoController`) atau null bila tidak tersedia.
+  Object? get videoSurface;
+
+  Future<void> open(String uri, {bool play = true});
+
+  Future<void> play();
+
+  Future<void> pause();
+
+  Future<void> dispose();
+}

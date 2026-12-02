@@ -1,0 +1,249 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/widgets/kiosk_modal.dart';
+import '../../camera/domain/camera_service.dart';
+import '../../media/presentation/kiosk_video.dart';
+import '../../media/presentation/media_cubit.dart';
+import '../../media/presentation/media_state.dart';
+import '../../media/presentation/kiosk_video_player.dart';
+import '../domain/kiosk_action.dart';
+import '../domain/kiosk_state_machine.dart';
+import 'idle/idle_screen.dart';
+import 'kiosk_cubit.dart';
+import 'kiosk_state.dart';
+import 'modals/kiosk_status_modals.dart';
+import 'modals/validating_screen.dart';
+import 'verify/verify_screen.dart';
+import 'widgets/hidden_code_input.dart';
+import 'widgets/visible_code_input.dart';
+
+/// Menyusun layar dasar (idle/verifikasi) dan modal status di atas kanvas yang
+/// sama. State machine tidak diubah; modal diturunkan dari [KioskState.phase].
+class KioskShell extends StatelessWidget {
+  const KioskShell({
+    super.key,
+    required this.cubit,
+    this.cameraService,
+    this.media,
+    this.onCaptureRequested,
+    this.onClose,
+  });
+
+  final KioskCubit cubit;
+  final CameraService? cameraService;
+  final MediaCubit? media;
+  final VoidCallback? onCaptureRequested;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<KioskCubit, KioskState, KioskState>(
+      bloc: cubit,
+      selector: (state) => state,
+      builder: (context, state) {
+        final cameraPreview = cameraService?.buildPreview();
+        final cameraReady = cameraService?.isReady ?? false;
+        final modal = _modalFor(state);
+        final showIdleInput =
+            state.phase == KioskPhase.idle &&
+            cubit.config.manualEntryEnabled;
+        final showHiddenInput =
+            showIdleInput && !cubit.config.manualEntryVisible;
+
+        return Material(
+          color: KioskColors.background,
+          child: KioskCanvas(
+          onClose: onClose,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: _baseScreen(state, cameraPreview, cameraReady),
+              ),
+              if (modal != null)
+                Positioned.fill(
+                  child: KioskScrim(
+                    child: Center(child: modal),
+                  ),
+                ),
+              if (showHiddenInput)
+                Positioned(
+                  left: -2,
+                  top: -2,
+                  width: 1,
+                  height: 1,
+                  child: HiddenCodeInput(onSubmit: cubit.scan),
+                ),
+            ],
+          ),
+        ),
+        );
+      },
+    );
+  }
+
+  Widget _baseScreen(
+    KioskState state,
+    Widget? cameraPreview,
+    bool cameraReady,
+  ) {
+    final visitor = state.visitor;
+    if (visitor == null) {
+      final showVisibleInput =
+          cubit.config.manualEntryEnabled && cubit.config.manualEntryVisible;
+      final cubitMedia = media;
+      if (cubitMedia == null) {
+        return _buildIdle(null, showVisibleInput);
+      }
+      return BlocBuilder<MediaCubit, MediaState>(
+        bloc: cubitMedia,
+        builder: (context, mediaState) =>
+            _buildIdle(mediaState, showVisibleInput),
+      );
+    }
+
+    final isCheckout = state.phase == KioskPhase.checkoutReady ||
+        state.lastAction == KioskAction.checkout;
+    final showAction = state.phase == KioskPhase.checkinReady ||
+        state.phase == KioskPhase.checkoutReady;
+    final verify = VerifyScreen(
+      embedded: true,
+      visitor: visitor,
+      actionLabel: isCheckout ? 'Check Out' : 'Check In',
+      onAction: isCheckout ? cubit.requestCheckout : cubit.requestCheckin,
+      cameraPreview: cameraPreview,
+      cameraReady: cameraReady,
+      hideAction: !showAction,
+      overlay: state.phase == KioskPhase.validating
+          ? ValidationOverlay(
+              result: state.gateResult,
+              onRetry: cubit.retryCapture,
+              onOverride: state.awaitingOverride
+                  ? () {
+                      cubit.overrideAndSubmit();
+                    }
+                  : null,
+            )
+          : null,
+    );
+
+    if (state.phase == KioskPhase.capturing) {
+      return _AutoCapture(onCapture: onCaptureRequested, child: verify);
+    }
+    return verify;
+  }
+
+  Widget _buildIdle(MediaState? mediaState, bool showVisibleInput) {
+    return IdleScreen(
+      embedded: true,
+      video: _videoLayer(mediaState),
+      mediaCount: mediaState?.count ?? 1,
+      activeSlide: mediaState?.index ?? 0,
+      mediaTitle: mediaState?.title ?? 'Welcome to AREA31',
+      mediaSubtitle: mediaState?.subtitle ?? 'Scan your pass to get started',
+      manualInput:
+          showVisibleInput ? VisibleCodeInput(onSubmit: cubit.scan) : null,
+    );
+  }
+
+  Widget _videoLayer(MediaState? mediaState) {
+    final surface = media?.videoSurface;
+    final failed = mediaState?.failed ?? false;
+    final poster = mediaState?.poster;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (poster != null && !failed)
+          Image(
+            image: poster,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                const KioskVideoPoster(),
+          )
+        else
+          const KioskVideoPoster(),
+        if (!failed && surface is VideoController)
+          KioskVideoPlayer(controller: surface),
+      ],
+    );
+  }
+
+  Widget? _modalFor(KioskState state) {
+    switch (state.phase) {
+      case KioskPhase.verifying:
+        return const LoadingModal(
+          title: 'Verifying your pass',
+          message: 'Fetching visitor details from the server.',
+        );
+      case KioskPhase.submitting:
+        return LoadingModal(
+          title: state.lastAction == KioskAction.checkout
+              ? 'Checking you out'
+              : 'Checking you in',
+          message: 'Recording your visit with the visitor management system.',
+        );
+      case KioskPhase.success:
+        return SuccessModal(
+          visitor: state.visitor,
+          action: state.lastAction,
+          timeLabel: _timeLabel(),
+        );
+      case KioskPhase.denied:
+        return DeniedModal(visitor: state.visitor, onDismiss: cubit.reset);
+      case KioskPhase.error:
+        return ErrorModal(
+          message: state.errorMessage ?? 'Unexpected error.',
+          onRetry: cubit.reset,
+          onDismiss: cubit.reset,
+        );
+      case KioskPhase.idle:
+      case KioskPhase.checkinReady:
+      case KioskPhase.checkoutReady:
+      case KioskPhase.capturing:
+      case KioskPhase.validating:
+        return null;
+    }
+  }
+
+  String _timeLabel() {
+    final now = DateTime.now();
+    final hour = now.hour.toString().padLeft(2, '0');
+    final minute = now.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}
+
+class _AutoCapture extends StatefulWidget {
+  const _AutoCapture({required this.child, this.onCapture});
+
+  final Widget child;
+  final VoidCallback? onCapture;
+
+  @override
+  State<_AutoCapture> createState() => _AutoCaptureState();
+}
+
+class _AutoCaptureState extends State<_AutoCapture> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 350), () {
+      widget.onCapture?.call();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

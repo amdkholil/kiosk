@@ -11,6 +11,29 @@
   "camera_height": 480,
   "fullscreen": true,
   "welcome_video_path": "assets/video/intro.mp4",
+  "welcome_media": [
+    {
+      "source": "assets/video/intro.mp4",
+      "poster": "assets/images/intro_poster.jpg",
+      "title": "Welcome to AREA31",
+      "subtitle": "Scan your pass to get started",
+      "duration_ms": 12000
+    },
+    {
+      "source": "file:///D:/kiosk/media/promo.mp4",
+      "poster": "file:///D:/kiosk/media/promo.jpg",
+      "title": "Promo Layanan",
+      "subtitle": "Nikmati layanan terbaru kami",
+      "duration_ms": 10000
+    },
+    {
+      "source": "https://cdn.area31.id/kiosk/announcement.mp4",
+      "poster": "assets/images/intro_poster.jpg",
+      "title": "Announcement",
+      "subtitle": "Informasi terbaru AREA31",
+      "duration_ms": 15000
+    }
+  ],
   "face_detector_model_path": "assets/models/face_detection_short_range.tflite",
   "mask_model_path": "assets/models/face_mask.tflite",
   "face_thresholds": {
@@ -30,5 +53,5 @@
   "request_timeout_ms": 8000,
   "max_get_retries": 2,
   "manual_entry_enabled": true,
-  "manual_entry_visible": false
+  "manual_entry_visible": true
 }

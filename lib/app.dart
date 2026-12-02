@@ -1,122 +1,122 @@
 import 'dart:async';
-import 'dart:io' show Platform, exit;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'core/clock/clock.dart';
-import 'core/config/app_config.dart';
-import 'core/logging/redacting_logger.dart';
-import 'data/crm/crm_api.dart';
-import 'data/crm/dio_transport.dart';
-import 'domain/checkin/kiosk_controller.dart';
-import 'domain/checkin/kiosk_state.dart';
-import 'domain/face/face_landmark_detector.dart';
-import 'domain/face/face_visibility.dart';
-import 'domain/face/multi_frame_gate.dart';
-import 'domain/face/shadow_mode_recorder.dart';
-import 'platform/camera/camera_service.dart';
-import 'platform/camera/demo_camera_service.dart';
-import 'platform/camera/windows_camera_service.dart';
-import 'platform/capture/capture_flow.dart';
-import 'platform/face/demo_face_detector.dart';
-import 'platform/face/tflite_face_detector.dart';
-import 'platform/media/kiosk_media.dart';
-import 'ui/app_theme.dart';
-import 'ui/kiosk_shell.dart';
+import 'core/ui/theme/app_theme.dart';
+import 'features/camera/domain/camera_service.dart';
+import 'features/kiosk/domain/kiosk_action.dart';
+import 'features/kiosk/domain/kiosk_state_machine.dart';
+import 'features/kiosk/presentation/kiosk_cubit.dart';
+import 'features/kiosk/presentation/kiosk_shell.dart';
+import 'features/kiosk/presentation/kiosk_state.dart';
+import 'features/media/data/kiosk_audio.dart';
+import 'features/media/presentation/media_cubit.dart';
 
-class KioskApp extends StatefulWidget {
-  const KioskApp({super.key, required this.config});
+/// Widget tree aplikasi. Service dirakit oleh `bootstrap.dart`.
+class KioskApp extends StatelessWidget {
+  const KioskApp({
+    super.key,
+    required this.cubit,
+    required this.cameraService,
+    required this.media,
+    required this.audio,
+    this.onCaptureRequested,
+    this.onClose,
+  });
 
-  final AppConfig config;
+  final KioskCubit cubit;
+  final CameraService cameraService;
+  final MediaCubit media;
+  final KioskAudio audio;
+  final VoidCallback? onCaptureRequested;
+  final VoidCallback? onClose;
 
   @override
-  State<KioskApp> createState() => _KioskAppState();
+  Widget build(BuildContext context) {
+    return BlocProvider<KioskCubit>.value(
+      value: cubit,
+      child: MaterialApp(
+        title: 'Kiosk2',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.dark(),
+        home: _KioskAudioListener(
+          cubit: cubit,
+          media: media,
+          audio: audio,
+          child: KioskShell(
+            cubit: cubit,
+            cameraService: cameraService,
+            media: media,
+            onCaptureRequested: onCaptureRequested,
+            onClose: onClose,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _KioskAppState extends State<KioskApp> {
-  late final KioskController _controller;
-  late final CameraService _cameraService;
-  late final FaceLandmarkDetector _faceDetector;
-  late final CaptureFlow _captureFlow;
-  late final KioskMedia _media;
-  KioskPhase? _lastPhase;
+/// Menjalankan side effect audio saat fase kiosk berubah.
+class _KioskAudioListener extends StatefulWidget {
+  const _KioskAudioListener({
+    required this.cubit,
+    required this.media,
+    required this.audio,
+    required this.child,
+  });
+
+  final KioskCubit cubit;
+  final MediaCubit media;
+  final KioskAudio audio;
+  final Widget child;
 
   @override
-  void initState() {
-    super.initState();
-    final config = widget.config;
-    final transport = DioTransport(connectTimeout: config.requestTimeout);
-    final crmApi = CrmApi(config: config, transport: transport);
-    final policy = FaceVisibilityPolicy(thresholds: config.thresholds);
-    final gate = MultiFrameGate(
-      window: config.validationWindow,
-      passRatio: config.passRatio,
-      minSamples: config.minValidationFrames,
+  State<_KioskAudioListener> createState() => _KioskAudioListenerState();
+}
+
+class _KioskAudioListenerState extends State<_KioskAudioListener> {
+  KioskPhase _previous = KioskPhase.idle;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<KioskCubit, KioskState>(
+      bloc: widget.cubit,
+      listenWhen: (previous, current) => previous.phase != current.phase,
+      listener: (context, state) {
+        final previous = _previous;
+        _previous = state.phase;
+        _onPhaseChanged(previous, state);
+      },
+      child: widget.child,
     );
-    final shadowRecorder = ShadowModeRecorder(
-      logger: RedactingLogger(),
-      enabled: config.shadowMode,
-    );
-    _controller = KioskController(
-      config: config,
-      crmClient: crmApi,
-      timeSync: TimeSyncService(),
-      policy: policy,
-      gate: gate,
-      shadowRecorder: shadowRecorder,
-    );
-    final useDemoServices = !Platform.isWindows ||
-        const bool.fromEnvironment('KIOSK_DEMO');
-    _cameraService = useDemoServices
-        ? DemoCameraService()
-        : WindowsCameraService(config: config);
-    _faceDetector = useDemoServices
-        ? const DemoFaceDetector()
-        : TfliteFaceDetector();
-    _captureFlow = CaptureFlow(
-      controller: _controller,
-      camera: _cameraService,
-      detector: _faceDetector,
-    );
-    _media = KioskMedia();
-    _lastPhase = KioskPhase.idle;
-    _controller.addListener(_onKioskChanged);
-    unawaited(_media.initialize().then((_) => _media.playWelcome()));
-    unawaited(_cameraService.initialize());
   }
 
-  void _onKioskChanged() {
-    final phase = _controller.phase;
-    if (phase == _lastPhase) {
-      return;
-    }
-    final previous = _lastPhase;
-    _lastPhase = phase;
-
+  void _onPhaseChanged(KioskPhase previous, KioskState state) {
+    final phase = state.phase;
     if (phase == KioskPhase.idle) {
-      unawaited(_media.playWelcome());
+      unawaited(widget.media.play());
     } else {
-      unawaited(_media.pauseWelcome());
+      unawaited(widget.media.pause());
     }
 
     switch (phase) {
       case KioskPhase.success:
-        final checkout = _controller.lastAction == KioskAction.checkout;
         unawaited(
-          _media.playAudio(
-            checkout
+          widget.audio.play(
+            state.lastAction == KioskAction.checkout
                 ? 'assets/audio/checkout.mp3'
                 : 'assets/audio/checkin.mp3',
           ),
         );
         break;
       case KioskPhase.denied:
-        unawaited(_media.playAudio('assets/audio/denied.mp3'));
+        unawaited(widget.audio.play('assets/audio/denied.mp3'));
         break;
       case KioskPhase.error:
-        final message = (_controller.errorMessage ?? '').toLowerCase();
+        final message = (state.errorMessage ?? '').toLowerCase();
         unawaited(
-          _media.playAudio(
+          widget.audio.play(
             message.contains('model') || message.contains('deteksi')
                 ? 'assets/audio/noface.mp3'
                 : 'assets/audio/connection_failed.mp3',
@@ -125,45 +125,12 @@ class _KioskAppState extends State<KioskApp> {
         break;
       case KioskPhase.checkinReady:
         if (previous == KioskPhase.validating) {
-          unawaited(_media.playAudio('assets/audio/noface.mp3'));
+          unawaited(widget.audio.play('assets/audio/noface.mp3'));
         }
         break;
       default:
         break;
     }
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_onKioskChanged);
-    unawaited(_cameraService.dispose());
-    unawaited(_media.dispose());
-    final detector = _faceDetector;
-    if (detector is TfliteFaceDetector) {
-      unawaited(detector.dispose());
-    }
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Kiosk2',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      home: KioskShell(
-        controller: _controller,
-        cameraService: _cameraService,
-        media: _media,
-        onCaptureRequested: () {
-          _captureFlow.captureAndSubmit();
-        },
-        onClose: () {
-          exit(0);
-        },
-      ),
-    );
   }
 }
 

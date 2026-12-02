@@ -1,0 +1,396 @@
+import 'dart:async';
+
+import 'package:bloc/bloc.dart';
+
+import '../../../core/async/cancellation.dart';
+import '../../../core/clock/clock.dart';
+import '../../../core/config/app_config.dart';
+import '../../face/domain/face_observation.dart';
+import '../../face/domain/face_visibility.dart';
+import '../../face/domain/multi_frame_gate.dart';
+import '../../face/domain/shadow_mode_recorder.dart';
+import '../data/crm/crm_client.dart';
+import '../domain/kiosk_action.dart';
+import '../domain/kiosk_state_machine.dart';
+import '../domain/visitor.dart';
+import 'kiosk_state.dart';
+
+/// State sesi kiosk. Semua transisi masuk lewat [KioskStateMachine], lalu
+/// dipancarkan sebagai snapshot immutable.
+class KioskCubit extends Cubit<KioskState> {
+  KioskCubit({
+    required this.config,
+    required this.crmClient,
+    required this.timeSync,
+    required this.policy,
+    required this.gate,
+    required this.shadowRecorder,
+    this.autoReturnEnabled = true,
+  }) : super(const KioskState());
+
+  final AppConfig config;
+  final CrmClient crmClient;
+  final TimeSyncService timeSync;
+  final FaceVisibilityPolicy policy;
+  final MultiFrameGate gate;
+  final ShadowModeRecorder shadowRecorder;
+  final bool autoReturnEnabled;
+
+  final KioskStateMachine _machine = KioskStateMachine();
+  final TimestampFormatter _formatter = const TimestampFormatter();
+  Timer? _autoReturnTimer;
+  CancellationToken? _activeScanToken;
+
+  KioskPhase get phase => state.phase;
+  bool get isBusy => state.isBusy;
+  bool get isShadowMode => config.shadowMode;
+  VisitorDetail? get visitor => state.visitor;
+  FaceVisibilityResult? get gateResult => state.gateResult;
+  String? get errorMessage => state.errorMessage;
+  bool get awaitingOverride => state.awaitingOverride;
+  String? get pendingPhotoBase64 => state.pendingPhotoBase64;
+  KioskAction? get lastAction => state.lastAction;
+  String get successMessage => state.successMessage;
+
+  Future<void> scan(String code) async {
+    final normalized = code.trim();
+    if (normalized.isEmpty) {
+      return;
+    }
+    _cancelAutoReturn();
+    if (!_machine.canHandle(KioskEvent.qrScanned)) {
+      _machine.reset();
+    }
+    _machine.handle(KioskEvent.qrScanned);
+    gate.clear();
+    _emit(
+      state.copyWith(
+        phase: _machine.phase,
+        visitor: null,
+        gateResult: null,
+        errorMessage: null,
+        awaitingOverride: false,
+      ),
+    );
+
+    final token = CancellationToken();
+    _activeScanToken?.cancel();
+    _activeScanToken = token;
+
+    try {
+      final detail = await crmClient.getVisitorDetail(
+        normalized,
+        cancelToken: token,
+      );
+      if (token.isCancelled) {
+        return;
+      }
+      if (detail.canCheckin) {
+        _machine.handle(KioskEvent.verifySucceededCheckin);
+      } else if (detail.canCheckout) {
+        _machine.handle(KioskEvent.verifySucceededCheckout);
+      } else {
+        _machine.handle(KioskEvent.verifyDenied);
+        _scheduleAutoReturn();
+      }
+      _emit(state.copyWith(phase: _machine.phase, visitor: detail));
+    } on CrmException catch (error) {
+      if (error.kind == CrmErrorKind.cancelled) {
+        return;
+      }
+      _machine.handle(KioskEvent.verifyFailed);
+      _scheduleAutoReturn();
+      _emit(
+        state.copyWith(
+          phase: _machine.phase,
+          errorMessage: _messageFor(error),
+        ),
+      );
+    } catch (error) {
+      _machine.handle(KioskEvent.verifyFailed);
+      _scheduleAutoReturn();
+      _emit(
+        state.copyWith(
+          phase: _machine.phase,
+          errorMessage: 'Unexpected error: $error',
+        ),
+      );
+    } finally {
+      if (identical(_activeScanToken, token)) {
+        _activeScanToken = null;
+      }
+    }
+  }
+
+  void requestCheckin() {
+    if (_machine.handle(KioskEvent.checkinRequested)) {
+      gate.clear();
+      _emit(
+        state.copyWith(
+          phase: _machine.phase,
+          gateResult: null,
+          awaitingOverride: false,
+        ),
+      );
+    }
+  }
+
+  Future<void> requestCheckout() async {
+    if (!_machine.handle(KioskEvent.checkoutRequested)) {
+      return;
+    }
+    _emit(state.copyWith(phase: _machine.phase));
+    await _submitCheckout();
+  }
+
+  Future<void> submitCapture({
+    required FaceObservation observation,
+    required String photoBase64,
+    DateTime? capturedAt,
+    double sharpness = 0,
+  }) async {
+    if (!_machine.handle(KioskEvent.captureCompleted)) {
+      return;
+    }
+    _emit(
+      state.copyWith(
+        phase: _machine.phase,
+        pendingPhotoBase64: photoBase64,
+      ),
+    );
+
+    final result = policy.evaluate(observation);
+    gate.add(
+      result,
+      at: capturedAt ?? timeSync.now(),
+      sharpness: sharpness,
+    );
+    final decision = gate.decision ?? result;
+
+    if (config.shadowMode) {
+      shadowRecorder.record(
+        nomorVisit: state.visitor?.nomorVisit ?? '',
+        result: decision,
+        at: timeSync.now(),
+        wouldBlock: decision.isBlocking,
+      );
+      _machine.handle(KioskEvent.validationPassed);
+      _emit(
+        state.copyWith(phase: _machine.phase, gateResult: decision),
+      );
+      await _submitCheckin(photoBase64);
+      return;
+    }
+
+    switch (decision.decision) {
+      case GateDecision.pass:
+        _machine.handle(KioskEvent.validationPassed);
+        _emit(
+          state.copyWith(phase: _machine.phase, gateResult: decision),
+        );
+        await _submitCheckin(photoBase64);
+      case GateDecision.warn:
+        _machine.handle(KioskEvent.validationWarned);
+        _emit(
+          state.copyWith(
+            phase: _machine.phase,
+            gateResult: decision,
+            awaitingOverride: true,
+          ),
+        );
+      case GateDecision.fail:
+        _machine.handle(KioskEvent.validationFailed);
+        _emit(
+          state.copyWith(
+            phase: _machine.phase,
+            gateResult: decision,
+            awaitingOverride: false,
+          ),
+        );
+    }
+  }
+
+  Future<void> overrideAndSubmit({String? photoBase64}) async {
+    if (!state.awaitingOverride) {
+      return;
+    }
+    if (!_machine.handle(KioskEvent.overrideRequested)) {
+      return;
+    }
+    final photo = photoBase64 ?? state.pendingPhotoBase64;
+    if (photo == null) {
+      _failSubmission('Foto check-in tidak tersedia');
+      return;
+    }
+    final result = state.gateResult;
+    if (result != null) {
+      shadowRecorder.record(
+        nomorVisit: state.visitor?.nomorVisit ?? '',
+        result: result,
+        at: timeSync.now(),
+        wouldBlock: result.isBlocking,
+        overridden: true,
+      );
+    }
+    _emit(
+      state.copyWith(
+        phase: _machine.phase,
+        awaitingOverride: false,
+      ),
+    );
+    await _submitCheckin(photo);
+  }
+
+  void retryCapture() {
+    if (phase != KioskPhase.validating) {
+      return;
+    }
+    gate.clear();
+    _machine.handle(KioskEvent.validationFailed);
+    _emit(
+      state.copyWith(
+        phase: _machine.phase,
+        awaitingOverride: false,
+        gateResult: null,
+        pendingPhotoBase64: null,
+      ),
+    );
+  }
+
+  void reportCaptureError(String message) {
+    if (!_machine.canHandle(KioskEvent.captureFailed)) {
+      return;
+    }
+    _machine.handle(KioskEvent.captureFailed);
+    _scheduleAutoReturn();
+    _emit(
+      state.copyWith(phase: _machine.phase, errorMessage: message),
+    );
+  }
+
+  Future<void> _submitCheckin(String photoBase64) async {
+    final detail = state.visitor;
+    if (detail == null) {
+      _failSubmission('Visitor data is not available');
+      return;
+    }
+    final update = StatusUpdate(
+      nomorVisit: detail.nomorVisit,
+      status: 'in',
+      photoData: photoBase64,
+      checkinAt: _formatter.toUtcIso8601(timeSync.now()),
+      checkoutAt: '',
+    );
+    await _submit(update, KioskAction.checkin);
+  }
+
+  Future<void> _submitCheckout() async {
+    final detail = state.visitor;
+    if (detail == null) {
+      _failSubmission('Visitor data is not available');
+      return;
+    }
+    final update = StatusUpdate(
+      nomorVisit: detail.nomorVisit,
+      status: 'out',
+      photoData: detail.photoData,
+      checkinAt: detail.checkinAt,
+      checkoutAt: _formatter.toUtcIso8601(timeSync.now()),
+    );
+    await _submit(update, KioskAction.checkout);
+  }
+
+  Future<void> _submit(StatusUpdate update, KioskAction action) async {
+    try {
+      await crmClient.updateStatus(update);
+      _machine.handle(KioskEvent.submitSucceeded);
+      _scheduleAutoReturn();
+      _emit(
+        state.copyWith(phase: _machine.phase, lastAction: action),
+      );
+    } on CrmException catch (error) {
+      _machine.handle(KioskEvent.submitFailed);
+      _scheduleAutoReturn();
+      _emit(
+        state.copyWith(
+          phase: _machine.phase,
+          errorMessage: _messageFor(error),
+          lastAction: action,
+        ),
+      );
+    } catch (error) {
+      _machine.handle(KioskEvent.submitFailed);
+      _scheduleAutoReturn();
+      _emit(
+        state.copyWith(
+          phase: _machine.phase,
+          errorMessage: 'Failed to send status: $error',
+          lastAction: action,
+        ),
+      );
+    }
+  }
+
+  void _failSubmission(String message) {
+    _machine.handle(KioskEvent.submitFailed);
+    _scheduleAutoReturn();
+    _emit(
+      state.copyWith(phase: _machine.phase, errorMessage: message),
+    );
+  }
+
+  void _scheduleAutoReturn() {
+    if (!autoReturnEnabled) {
+      return;
+    }
+    _autoReturnTimer?.cancel();
+    _autoReturnTimer = Timer(config.idleTimeout, reset);
+  }
+
+  void _cancelAutoReturn() {
+    _autoReturnTimer?.cancel();
+    _autoReturnTimer = null;
+  }
+
+  void reset() {
+    _cancelAutoReturn();
+    _activeScanToken?.cancel();
+    _activeScanToken = null;
+    _machine.reset();
+    gate.clear();
+    _emit(const KioskState());
+  }
+
+  String _messageFor(CrmException error) {
+    switch (error.kind) {
+      case CrmErrorKind.timeout:
+      case CrmErrorKind.connection:
+        return 'Failed Connect to Server [1001] !';
+      case CrmErrorKind.http:
+        return error.statusCode == 404
+            ? 'Data Not Found !'
+            : 'Failed to Get Data From Server [1002] !';
+      case CrmErrorKind.invalidResponse:
+        return 'Failed to Get Data From Server [1003] !';
+      case CrmErrorKind.missingCredentials:
+        return 'Invalid Configuration !';
+      case CrmErrorKind.cancelled:
+        return 'Connection Cancelled !';
+    }
+  }
+
+  void _emit(KioskState next) {
+    if (isClosed || next == state) {
+      return;
+    }
+    emit(next);
+  }
+
+  @override
+  Future<void> close() {
+    _cancelAutoReturn();
+    _activeScanToken?.cancel();
+    _activeScanToken = null;
+    return super.close();
+  }
+}
