@@ -74,6 +74,7 @@ flutter:
     - assets/logo_header.png
     - assets/models/face_detection_short_range.tflite
     - assets/models/face_mask.tflite
+    - assets/models/face_mask_detection.tflite
     - assets/images/
     - assets/video/
     - assets/audio/

@@ -78,6 +78,20 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Benchmark AIZOO face-mask
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $image = Join-Path $env:RUNNER_TEMP 'aizoo_demo2.jpg'
+          try {
+            Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/AIZOOTech/FaceMaskDetection/master/img/demo2.jpg' -OutFile $image
+            $env:AIZOO_BENCH_IMAGE = $image
+            $env:AIZOO_BENCH_COMPARE = '1'
+          } catch {
+            Write-Host "Sample image gagal diunduh: $_"
+          }
+          flutter test test/features/face/data/aizoo_benchmark.dart
+
       - name: Resolve version
         shell: pwsh
         run: |
