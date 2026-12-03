@@ -76,12 +76,12 @@ class KioskState {
 
   @override
   int get hashCode => Object.hash(
-        phase,
-        visitor,
-        gateResult,
-        errorMessage,
-        awaitingOverride,
-        pendingPhotoBase64,
-        lastAction,
-      );
+    phase,
+    visitor,
+    gateResult,
+    errorMessage,
+    awaitingOverride,
+    pendingPhotoBase64,
+    lastAction,
+  );
 }

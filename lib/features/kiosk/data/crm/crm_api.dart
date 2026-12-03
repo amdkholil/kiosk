@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:logger/logger.dart';
+
 import '../../../../core/async/cancellation.dart';
 import '../../../../core/config/app_config.dart';
 import '../../domain/visitor.dart';
@@ -11,6 +13,12 @@ class CrmApi implements CrmClient {
 
   final AppConfig config;
   final HttpTransport transport;
+  final log = Logger();
+
+  static const Map<String, String> _requestHeaders = <String, String>{
+    'Accept': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+  };
 
   String? get _basicAuth {
     final username = config.username;
@@ -44,10 +52,20 @@ class CrmApi implements CrmClient {
         final response = await transport.get(
           uri,
           timeout: config.requestTimeout,
+          headers: _requestHeaders,
           basicAuth: auth,
           cancelToken: cancelToken,
         );
+        log.d("Url: $uri");
+        log.d("status code: ${response.statusCode}");
+        log.d(response.body);
         if (response.statusCode != 200) {
+          final rejection = response.statusCode == 400
+              ? _rejectionFor(response)
+              : null;
+          if (rejection != null) {
+            throw rejection;
+          }
           throw CrmException(
             kind: CrmErrorKind.http,
             message: 'Server mengembalikan status ${response.statusCode}',
@@ -69,9 +87,7 @@ class CrmApi implements CrmClient {
         if (attempt >= config.maxGetRetries) {
           break;
         }
-        await Future<void>.delayed(
-          Duration(milliseconds: 200 * (attempt + 1)),
-        );
+        await Future<void>.delayed(Duration(milliseconds: 200 * (attempt + 1)));
       }
     }
 
@@ -101,10 +117,17 @@ class CrmApi implements CrmClient {
         uri,
         body: body,
         timeout: config.requestTimeout,
+        headers: _requestHeaders,
         basicAuth: auth,
         cancelToken: cancelToken,
       );
       if (response.statusCode != 200) {
+        final rejection = response.statusCode == 409
+            ? _statusRejection(response)
+            : null;
+        if (rejection != null) {
+          throw rejection;
+        }
         throw CrmException(
           kind: CrmErrorKind.http,
           message: 'Server mengembalikan status ${response.statusCode}',
@@ -116,6 +139,82 @@ class CrmApi implements CrmClient {
     } on TransportException catch (error) {
       throw _mapTransport(error);
     }
+  }
+
+  CrmException? _statusRejection(HttpResponseData response) {
+    final decoded = _tryDecodeMap(response.body);
+    if (decoded == null) {
+      return null;
+    }
+    final code = (decoded['code'] ?? '').toString().trim();
+    if (code != 'active_restricted_area') {
+      return null;
+    }
+    final detail = (decoded['error'] ?? '').toString().trim();
+    return CrmException(
+      kind: CrmErrorKind.restrictedAreaActive,
+      message: detail.isEmpty ? 'Checkout blocked' : detail,
+      statusCode: response.statusCode,
+      serverStatus: code,
+    );
+  }
+
+  CrmException? _rejectionFor(HttpResponseData response) {
+    final decoded = _tryDecodeMap(response.body);
+    if (decoded == null) {
+      return null;
+    }
+
+    final status = (decoded['status'] ?? '').toString().trim();
+    final lowerStatus = status.toLowerCase();
+    final data = decoded['data'];
+
+    if (data is Map) {
+      final payload = data.map((key, value) => MapEntry(key.toString(), value));
+      final detail = VisitorDetail.fromJson(payload);
+      if (detail.nomorVisit.isNotEmpty) {
+        return CrmException(
+          kind: CrmErrorKind.visitorRejected,
+          message: status.isEmpty ? 'Permintaan ditolak server' : status,
+          statusCode: response.statusCode,
+          visitor: detail,
+          serverStatus: status,
+        );
+      }
+    }
+
+    if (lowerStatus == 'error') {
+      return CrmException(
+        kind: CrmErrorKind.visitorNotFound,
+        message: 'Kode visitor tidak ditemukan',
+        statusCode: response.statusCode,
+        serverStatus: status,
+      );
+    }
+    if (lowerStatus == 'not authentication') {
+      return CrmException(
+        kind: CrmErrorKind.notAuthenticated,
+        message: 'Autentikasi perangkat gagal',
+        statusCode: response.statusCode,
+        serverStatus: status,
+      );
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _tryDecodeMap(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 
   VisitorDetail _parseVisitor(String body) {
@@ -134,6 +233,18 @@ class CrmApi implements CrmClient {
         message: 'Respons server tidak sesuai format',
       );
     }
+
+    // Sebagian API membungkus detail di dalam `data`. Status di level atas
+    // bisa berbeda (mis. "in" sebagai status request), jadi utamakan `data`.
+    final payload = decoded['data'];
+    if (payload is Map<String, dynamic>) {
+      return VisitorDetail.fromJson(payload);
+    }
+    if (payload is Map) {
+      return VisitorDetail.fromJson(
+        payload.map((key, value) => MapEntry(key.toString(), value)),
+      );
+    }
     return VisitorDetail.fromJson(decoded);
   }
 
@@ -149,16 +260,10 @@ class CrmApi implements CrmClient {
 
   CrmException _mapTransport(TransportException? error) {
     if (error is TransportTimeoutException) {
-      return CrmException(
-        kind: CrmErrorKind.timeout,
-        message: error.message,
-      );
+      return CrmException(kind: CrmErrorKind.timeout, message: error.message);
     }
     if (error is TransportCancelledException) {
-      return CrmException(
-        kind: CrmErrorKind.cancelled,
-        message: error.message,
-      );
+      return CrmException(kind: CrmErrorKind.cancelled, message: error.message);
     }
     return CrmException(
       kind: CrmErrorKind.connection,

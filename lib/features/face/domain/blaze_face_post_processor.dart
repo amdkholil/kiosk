@@ -16,36 +16,6 @@ class BlazeFaceAnchor {
   final double height;
 }
 
-class NormalizedBox {
-  const NormalizedBox({
-    required this.left,
-    required this.top,
-    required this.right,
-    required this.bottom,
-  });
-
-  final double left;
-  final double top;
-  final double right;
-  final double bottom;
-
-  double get width => right - left;
-  double get height => bottom - top;
-  double get area => width * height;
-
-  double intersectionOverUnion(NormalizedBox other) {
-    final interLeft = math.max(left, other.left);
-    final interTop = math.max(top, other.top);
-    final interRight = math.min(right, other.right);
-    final interBottom = math.min(bottom, other.bottom);
-    final interWidth = math.max(0.0, interRight - interLeft);
-    final interHeight = math.max(0.0, interBottom - interTop);
-    final intersection = interWidth * interHeight;
-    final union = area + other.area - intersection;
-    return union <= 0 ? 0 : intersection / union;
-  }
-}
-
 class DetectedFace {
   const DetectedFace({
     required this.score,
@@ -120,10 +90,10 @@ class BlazeFacePostProcessor {
       }
       final anchor = anchorList[index];
       final offset = index * 16;
-      final xCenter = regressors[offset] / inputSize * anchor.width +
-          anchor.xCenter;
-      final yCenter = regressors[offset + 1] / inputSize * anchor.height +
-          anchor.yCenter;
+      final xCenter =
+          regressors[offset] / inputSize * anchor.width + anchor.xCenter;
+      final yCenter =
+          regressors[offset + 1] / inputSize * anchor.height + anchor.yCenter;
       final width = regressors[offset + 2] / inputSize * anchor.width;
       final height = regressors[offset + 3] / inputSize * anchor.height;
       if (width <= 0 || height <= 0) {
@@ -132,14 +102,10 @@ class BlazeFacePostProcessor {
       final keypoints = <NormalizedPoint>[
         for (var keypoint = 0; keypoint < 6; keypoint++)
           NormalizedPoint(
-            (regressors[offset + 4 + keypoint * 2] /
-                        inputSize *
-                        anchor.width +
+            (regressors[offset + 4 + keypoint * 2] / inputSize * anchor.width +
                     anchor.xCenter)
                 .clamp(0.0, 1.0),
-            (regressors[offset + 5 + keypoint * 2] /
-                        inputSize *
-                        anchor.height +
+            (regressors[offset + 5 + keypoint * 2] / inputSize * anchor.height +
                     anchor.yCenter)
                 .clamp(0.0, 1.0),
           ),

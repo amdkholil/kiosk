@@ -1,11 +1,7 @@
 import 'dart:typed_data';
 
 class GrayImage {
-  GrayImage({
-    required this.width,
-    required this.height,
-    required this.pixels,
-  }) {
+  GrayImage({required this.width, required this.height, required this.pixels}) {
     if (width <= 0 || height <= 0) {
       throw ArgumentError('Ukuran gambar harus lebih besar dari nol');
     }

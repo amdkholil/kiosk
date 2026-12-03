@@ -21,7 +21,8 @@ void main() {
     );
     const inputSize = 128;
 
-    List<double> regressorsFor(int index, {
+    List<double> regressorsFor(
+      int index, {
       double width = 32,
       double height = 32,
     }) {
@@ -46,8 +47,8 @@ void main() {
       var bestDistance = double.infinity;
       for (var index = 0; index < anchors.length; index++) {
         final anchor = anchors[index];
-        final distance = (anchor.xCenter - 0.5).abs() +
-            (anchor.yCenter - 0.5).abs();
+        final distance =
+            (anchor.xCenter - 0.5).abs() + (anchor.yCenter - 0.5).abs();
         if (distance < bestDistance) {
           bestDistance = distance;
           bestIndex = index;

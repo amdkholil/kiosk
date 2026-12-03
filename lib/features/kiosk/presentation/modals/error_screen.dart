@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 
 class ErrorScreen extends StatelessWidget {
-  const ErrorScreen({
-    super.key,
-    required this.message,
-    this.onClose,
-  });
+  const ErrorScreen({super.key, required this.message, this.onClose});
 
   final String message;
   final VoidCallback? onClose;
@@ -29,10 +25,7 @@ class ErrorScreen extends StatelessWidget {
                 child: Text(
                   message,
                   key: const Key('error-message'),
-                  style: KioskText.style(
-                    size: 45,
-                    color: KioskColors.red,
-                  ),
+                  style: KioskText.style(size: 45, color: KioskColors.red),
                   textAlign: TextAlign.center,
                 ),
               ),

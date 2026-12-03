@@ -63,10 +63,7 @@ void main() {
       final result = policy.evaluate(observation(lowerFace: 0.05));
 
       expect(result.decision, GateDecision.fail);
-      expect(
-        result.feedback.join(' '),
-        contains('mask'),
-      );
+      expect(result.feedback.join(' '), contains('mask'));
     });
 
     test('mata yang tidak terlihat ditolak', () {
@@ -103,11 +100,7 @@ void main() {
 
     test('kegagalan ganda dilaporkan bersama', () {
       final result = policy.evaluate(
-        observation(
-          leftContrast: 0.01,
-          rightContrast: 0.01,
-          lowerFace: 0.01,
-        ),
+        observation(leftContrast: 0.01, rightContrast: 0.01, lowerFace: 0.01),
       );
 
       expect(result.decision, GateDecision.fail);

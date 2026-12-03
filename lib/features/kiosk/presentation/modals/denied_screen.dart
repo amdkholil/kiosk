@@ -6,11 +6,7 @@ import '../../domain/visitor.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 
 class DeniedScreen extends StatefulWidget {
-  const DeniedScreen({
-    super.key,
-    this.visitor,
-    this.onClose,
-  });
+  const DeniedScreen({super.key, this.visitor, this.onClose});
 
   final VisitorDetail? visitor;
   final VoidCallback? onClose;
@@ -83,10 +79,7 @@ class _DeniedScreenState extends State<DeniedScreen> {
                       Text(
                         statusText,
                         key: const Key('denied-status'),
-                        style: KioskText.style(
-                          size: 30,
-                          color: foreground,
-                        ),
+                        style: KioskText.style(size: 30, color: foreground),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -110,10 +103,7 @@ class _DeniedScreenState extends State<DeniedScreen> {
               top: 900,
               width: 131,
               height: 131,
-              child: Image.asset(
-                'assets/images/guide.png',
-                fit: BoxFit.fill,
-              ),
+              child: Image.asset('assets/images/guide.png', fit: BoxFit.fill),
             ),
           ],
         ),

@@ -14,10 +14,7 @@ Future<void> _loadFonts() async {
 
 Widget _host() {
   return MaterialApp(
-    home: IdleScreen(
-      mediaCount: 3,
-      now: DateTime(2026, 12, 2, 9, 41),
-    ),
+    home: IdleScreen(mediaCount: 3, now: DateTime(2026, 12, 2, 9, 41)),
   );
 }
 

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -5,6 +6,8 @@ import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../../core/ui/widgets/kiosk_button.dart';
 import '../../../../core/ui/widgets/status_chip.dart';
+import '../../../face/domain/face_monitor.dart';
+import '../../../face/domain/face_observation.dart';
 import '../../../kiosk/domain/visitor.dart';
 
 /// Layar verifikasi pengunjung: kamera, detail dari CRM, dan satu aksi utama.
@@ -18,7 +21,9 @@ class VerifyScreen extends StatelessWidget {
     this.cameraReady = false,
     this.onClose,
     this.hideAction = false,
+    this.onCancel,
     this.overlay,
+    this.faceMonitor,
     this.embedded = false,
   });
 
@@ -29,7 +34,9 @@ class VerifyScreen extends StatelessWidget {
   final bool cameraReady;
   final VoidCallback? onClose;
   final bool hideAction;
+  final VoidCallback? onCancel;
   final Widget? overlay;
+  final FaceMonitor? faceMonitor;
   final bool embedded;
 
   bool get _isCheckout => actionLabel == 'Check Out';
@@ -38,117 +45,130 @@ class VerifyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = Stack(
       children: <Widget>[
-            Positioned(
-              left: KioskSpacing.page,
-              top: 18,
-              width: 344,
-              height: 90,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Image.asset(
-                  'assets/logo_header.png',
-                  key: const Key('verify-logo'),
-                  width: 294,
-                  height: 74,
-                  fit: BoxFit.contain,
-                ),
-              ),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 18,
+          width: 344,
+          height: 90,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Image.asset(
+              'assets/logo_header.png',
+              key: const Key('verify-logo'),
+              width: 294,
+              height: 74,
+              fit: BoxFit.contain,
             ),
-            Positioned(
-              left: 380,
-              top: 32,
-              width: 348,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Text(
-                    _isCheckout ? 'CHECK-OUT' : 'STEP 2 / 3',
-                    style: KioskText.style(
-                      size: 13,
-                      color: KioskColors.amber,
-                      weight: FontWeight.bold,
-                    ).copyWith(letterSpacing: 2.5),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'FACE VERIFICATION  ·  SECURE SESSION',
-                    style: KioskText.style(
-                      size: 10.5,
-                      color: KioskColors.textSecondary,
-                    ).copyWith(letterSpacing: 1.4),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: KioskSpacing.page,
-              top: 126,
-              width: 688,
-              height: 1,
-              child: ColoredBox(color: KioskColors.borderSoft),
-            ),
-            Positioned(
-              left: KioskSpacing.page,
-              top: 152,
-              width: 688,
-              height: 470,
-              child: _CameraPanel(
-                preview: cameraPreview,
-                ready: cameraReady,
-              ),
-            ),
-            Positioned(
-              left: KioskSpacing.page,
-              top: 650,
-              width: 688,
-              height: 446,
-              child: _VisitorCard(visitor: visitor),
-            ),
-            if (!hideAction)
-              Positioned(
-                left: KioskSpacing.page,
-                top: 1128,
-                width: 688,
-                height: 88,
-                child: KioskButton(
-                  key: const Key('primary-action'),
-                  label: actionLabel,
-                  onPressed: onAction,
-                  height: 88,
-                  labelSize: 22,
-                  variant: _isCheckout
-                      ? KioskButtonVariant.outline
-                      : KioskButtonVariant.primary,
-                  icon: SizedBox(
-                    width: 28,
-                    height: 26,
-                    child: CustomPaint(
-                      painter: _ActionIconPainter(checkout: _isCheckout),
-                    ),
-                  ),
-                ),
-              ),
-            Positioned(
-              left: KioskSpacing.page,
-              top: 1240,
-              width: 688,
-              child: Text(
-                'A photo is captured for security verification.',
-                textAlign: TextAlign.center,
+          ),
+        ),
+        Positioned(
+          left: 380,
+          top: 32,
+          width: 348,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Text(
+                _isCheckout ? 'CHECK-OUT' : 'STEP 2 / 3',
                 style: KioskText.style(
-                  size: 12,
-                  color: KioskColors.textMuted,
+                  size: 13,
+                  color: KioskColors.amber,
+                  weight: FontWeight.bold,
+                ).copyWith(letterSpacing: 2.5),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'FACE VERIFICATION  ·  SECURE SESSION',
+                style: KioskText.style(
+                  size: 10.5,
+                  color: KioskColors.textSecondary,
+                ).copyWith(letterSpacing: 1.4),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 126,
+          width: 688,
+          height: 1,
+          child: ColoredBox(color: KioskColors.borderSoft),
+        ),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 152,
+          width: 688,
+          height: 470,
+          child: _CameraPanel(
+            preview: cameraPreview,
+            ready: cameraReady,
+            faceMonitor: faceMonitor,
+          ),
+        ),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 650,
+          width: 688,
+          height: 446,
+          child: _VisitorCard(visitor: visitor),
+        ),
+        if (!hideAction)
+          Positioned(
+            left: KioskSpacing.page,
+            top: 1128,
+            width: 688,
+            height: 88,
+            child: KioskButton(
+              key: const Key('primary-action'),
+              label: actionLabel,
+              onPressed: onAction,
+              height: 88,
+              labelSize: 22,
+              variant: _isCheckout
+                  ? KioskButtonVariant.outline
+                  : KioskButtonVariant.primary,
+              icon: SizedBox(
+                width: 28,
+                height: 26,
+                child: CustomPaint(
+                  painter: _ActionIconPainter(checkout: _isCheckout),
                 ),
               ),
             ),
-            if (overlay != null) Positioned.fill(child: overlay!),
+          ),
+        if (!hideAction && onCancel != null)
+          Positioned(
+            left: 264,
+            top: 1240,
+            width: 240,
+            height: 56,
+            child: KioskButton(
+              key: const Key('cancel-action'),
+              label: 'Cancel',
+              onPressed: onCancel,
+              variant: KioskButtonVariant.ghost,
+              icon: const SizedBox(
+                width: 20,
+                height: 20,
+                child: CustomPaint(painter: _CancelIconPainter()),
+              ),
+            ),
+          ),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 1316,
+          width: 688,
+          child: Text(
+            'A photo is captured for security verification.',
+            textAlign: TextAlign.center,
+            style: KioskText.style(size: 12, color: KioskColors.textMuted),
+          ),
+        ),
+        if (overlay != null) Positioned.fill(child: overlay!),
       ],
     );
     if (embedded) {
-      return ColoredBox(
-        color: KioskColors.background,
-        child: content,
-      );
+      return ColoredBox(color: KioskColors.background, child: content);
     }
     return Scaffold(
       backgroundColor: KioskColors.background,
@@ -158,10 +178,15 @@ class VerifyScreen extends StatelessWidget {
 }
 
 class _CameraPanel extends StatelessWidget {
-  const _CameraPanel({required this.preview, required this.ready});
+  const _CameraPanel({
+    required this.preview,
+    required this.ready,
+    this.faceMonitor,
+  });
 
   final Widget? preview;
   final bool ready;
+  final FaceMonitor? faceMonitor;
 
   @override
   Widget build(BuildContext context) {
@@ -230,14 +255,14 @@ class _CameraPanel extends StatelessWidget {
               painter: _FaceOvalPainter(),
             ),
           ),
+          if (faceMonitor != null)
+            Positioned.fill(child: _LiveFaceBox(monitor: faceMonitor!)),
           Positioned(
             left: 220,
             top: 180,
             width: 248,
             height: 2,
-            child: ColoredBox(
-              color: KioskColors.amber.withValues(alpha: 0.28),
-            ),
+            child: ColoredBox(color: KioskColors.amber.withValues(alpha: 0.28)),
           ),
           const Positioned(
             left: 16,
@@ -258,7 +283,9 @@ class _CameraPanel extends StatelessWidget {
             bottom: 16,
             width: 28,
             height: 28,
-            child: CustomPaint(painter: _CornerPainter(top: false, left: false)),
+            child: CustomPaint(
+              painter: _CornerPainter(top: false, left: false),
+            ),
           ),
           const Positioned(
             left: 16,
@@ -279,12 +306,7 @@ class _CameraPanel extends StatelessWidget {
           Positioned(
             right: 20,
             top: 20,
-            child: _CameraBadge(
-              dot: KioskColors.amber,
-              text: 'FACE CHECK',
-              color: KioskColors.amber,
-              bordered: true,
-            ),
+            child: _LiveFaceBadge(monitor: faceMonitor),
           ),
           Positioned(
             left: 164,
@@ -311,6 +333,151 @@ class _CameraPanel extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _LiveFaceBadge extends StatefulWidget {
+  const _LiveFaceBadge({this.monitor});
+
+  final FaceMonitor? monitor;
+
+  @override
+  State<_LiveFaceBadge> createState() => _LiveFaceBadgeState();
+}
+
+class _LiveFaceBadgeState extends State<_LiveFaceBadge> {
+  @override
+  void initState() {
+    super.initState();
+    widget.monitor?.start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiveFaceBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.monitor != widget.monitor) {
+      oldWidget.monitor?.stop();
+      widget.monitor?.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.monitor?.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monitor = widget.monitor;
+    if (monitor == null) {
+      return const _CameraBadge(
+        dot: KioskColors.amber,
+        text: 'FACE CHECK',
+        color: KioskColors.amber,
+        bordered: true,
+      );
+    }
+    return AnimatedBuilder(
+      animation: monitor,
+      builder: (context, _) {
+        final status = monitor.state.status;
+        final color = switch (status) {
+          LiveFaceStatus.ok => const Color(0xFF34D399),
+          LiveFaceStatus.covered => KioskColors.amber,
+          LiveFaceStatus.noFace => const Color(0xFFF87171),
+        };
+        return _CameraBadge(
+          dot: color,
+          text: status.label,
+          color: color,
+          bordered: true,
+        );
+      },
+    );
+  }
+}
+
+class _LiveFaceBox extends StatelessWidget {
+  const _LiveFaceBox({required this.monitor});
+
+  final FaceMonitor monitor;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: monitor,
+      builder: (context, _) {
+        final state = monitor.state;
+        final box = state.box;
+        if (box == null || state.status == LiveFaceStatus.noFace) {
+          return const SizedBox.shrink();
+        }
+        final displayBox = monitor.previewMirrored
+            ? NormalizedBox(
+                left: 1 - box.right,
+                top: box.top,
+                right: 1 - box.left,
+                bottom: box.bottom,
+              )
+            : box;
+        return CustomPaint(
+          painter: _FaceBoxPainter(
+            box: displayBox,
+            color: state.status == LiveFaceStatus.ok
+                ? const Color(0xFF34D399)
+                : KioskColors.amber,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FaceBoxPainter extends CustomPainter {
+  const _FaceBoxPainter({required this.box, required this.color});
+
+  final NormalizedBox box;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const previewWidth = 707.0;
+    const previewHeight = 401.0;
+    final scale = math.max(
+      size.width / previewWidth,
+      size.height / previewHeight,
+    );
+    final displayedWidth = previewWidth * scale;
+    final displayedHeight = previewHeight * scale;
+    final offsetX = (size.width - displayedWidth) / 2;
+    final offsetY = (size.height - displayedHeight) / 2;
+    final rect = Rect.fromLTWH(
+      offsetX + box.left * displayedWidth,
+      offsetY + box.top * displayedHeight,
+      box.width * displayedWidth,
+      box.height * displayedHeight,
+    ).intersect(Offset.zero & size);
+    if (rect.isEmpty) {
+      return;
+    }
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(10)),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FaceBoxPainter oldDelegate) {
+    return oldDelegate.box.left != box.left ||
+        oldDelegate.box.top != box.top ||
+        oldDelegate.box.right != box.right ||
+        oldDelegate.box.bottom != box.bottom ||
+        oldDelegate.color != color;
   }
 }
 
@@ -555,10 +722,7 @@ class _VisitorCard extends StatelessWidget {
             right: 32,
             child: Text(
               'Details from CRM  ·  fetched just now',
-              style: KioskText.style(
-                size: 11,
-                color: KioskColors.textMuted,
-              ),
+              style: KioskText.style(size: 11, color: KioskColors.textMuted),
             ),
           ),
         ],
@@ -745,10 +909,7 @@ class _FaceOvalPainter extends CustomPainter {
     for (final metric in path.computeMetrics()) {
       var distance = 0.0;
       while (distance < metric.length) {
-        canvas.drawPath(
-          metric.extractPath(distance, distance + 14),
-          paint,
-        );
+        canvas.drawPath(metric.extractPath(distance, distance + 14), paint);
         distance += 24;
       }
     }
@@ -783,4 +944,28 @@ class _CornerPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CornerPainter oldDelegate) =>
       oldDelegate.top != top || oldDelegate.left != left;
+}
+
+class _CancelIconPainter extends CustomPainter {
+  const _CancelIconPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = KioskColors.textSecondary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()
+      ..moveTo(size.width * 0.55, size.height * 0.1)
+      ..lineTo(size.width * 0.1, size.height * 0.5)
+      ..lineTo(size.width * 0.55, size.height * 0.9)
+      ..moveTo(size.width * 0.1, size.height * 0.5)
+      ..lineTo(size.width * 0.9, size.height * 0.5);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CancelIconPainter oldDelegate) => false;
 }

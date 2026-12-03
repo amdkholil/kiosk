@@ -43,9 +43,7 @@ class ValidationOverlay extends StatelessWidget {
                   key: const Key('validating-title'),
                   style: KioskText.style(
                     size: 40,
-                    color: isWarning
-                        ? KioskColors.yellow
-                        : KioskColors.red,
+                    color: isWarning ? KioskColors.yellow : KioskColors.red,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -105,10 +103,7 @@ class ValidationOverlay extends StatelessWidget {
                 borderRadius: BorderRadius.circular(35),
               ),
             ),
-            child: Text(
-              'Try Again',
-              style: KioskText.style(size: 20),
-            ),
+            child: Text('Try Again', style: KioskText.style(size: 20)),
           ),
         ),
       ],

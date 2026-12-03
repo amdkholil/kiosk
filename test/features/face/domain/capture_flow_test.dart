@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:rebuild_flutter/core/async/cancellation.dart';
 import 'package:rebuild_flutter/core/clock/clock.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
@@ -15,6 +16,7 @@ import 'package:rebuild_flutter/features/face/domain/face_landmark_detector.dart
 import 'package:rebuild_flutter/features/face/domain/face_observation.dart';
 import 'package:rebuild_flutter/features/face/domain/face_visibility.dart';
 import 'package:rebuild_flutter/features/face/domain/gray_image.dart';
+import 'package:rebuild_flutter/features/face/domain/lower_face_classifier.dart';
 import 'package:rebuild_flutter/features/face/domain/multi_frame_gate.dart';
 import 'package:rebuild_flutter/features/face/domain/shadow_mode_recorder.dart';
 import 'package:rebuild_flutter/features/camera/domain/camera_service.dart';
@@ -58,6 +60,9 @@ class FakeCrm implements CrmClient {
 }
 
 class FakeCameraService implements CameraService {
+  FakeCameraService({this.photoBytes});
+
+  final Uint8List? photoBytes;
   final ChangeNotifier _notifier = ChangeNotifier();
 
   @override
@@ -65,6 +70,9 @@ class FakeCameraService implements CameraService {
 
   @override
   bool get isReady => true;
+
+  @override
+  bool get previewMirrored => false;
 
   @override
   String? get errorMessage => null;
@@ -76,13 +84,16 @@ class FakeCameraService implements CameraService {
   Future<void> dispose() async {}
 
   @override
+  CameraLiveFrame? latestFrame() => null;
+
+  @override
   Widget buildPreview({BoxFit fit = BoxFit.cover}) => const SizedBox();
 
   @override
   Future<CameraCapture> capture() async {
     return CameraCapture(
       photo: CapturedPhoto(
-        bytes: Uint8List.fromList(<int>[1, 2, 3]),
+        bytes: photoBytes ?? Uint8List.fromList(<int>[1, 2, 3]),
         mimeType: 'image/jpeg',
       ),
       gray: GrayImage.filled(width: 2, height: 2, value: 128),
@@ -103,8 +114,28 @@ class PassingDetector implements FaceLandmarkDetector {
       leftEyeContrast: 0.5,
       rightEyeContrast: 0.5,
       lowerFaceVisibility: 0.9,
+      box: NormalizedBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
     );
   }
+}
+
+class FakeMaskClassifier implements LowerFaceClassifier {
+  FakeMaskClassifier(this.label);
+
+  final MaskLabel? label;
+
+  @override
+  Future<LowerFaceClassification> classifyRgb({
+    required Uint8List rgb,
+    required int width,
+    required int height,
+    required NormalizedBox box,
+  }) async {
+    return LowerFaceClassification(label: label, confidence: 0.9);
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class UnavailableDetector implements FaceLandmarkDetector {
@@ -174,5 +205,53 @@ void main() {
     expect(controller.phase, KioskPhase.error);
     expect(controller.errorMessage, contains('Model belum tersedia'));
     expect(crm.updates, isEmpty);
+  });
+
+  test('masker yang terdeteksi memblokir upload', () async {
+    final crm = FakeCrm();
+    final controller = buildController(crm);
+    addTearDown(controller.close);
+    final flow = CaptureFlow(
+      cubit: controller,
+      camera: FakeCameraService(
+        photoBytes: Uint8List.fromList(
+          img.encodeJpg(img.Image(width: 32, height: 32)),
+        ),
+      ),
+      detector: PassingDetector(),
+      maskClassifier: FakeMaskClassifier(MaskLabel.maskOn),
+    );
+
+    await controller.scan('V-1');
+    controller.requestCheckin();
+    await flow.captureAndSubmit();
+
+    expect(controller.phase, KioskPhase.checkinReady);
+    expect(controller.gateResult?.decision, GateDecision.fail);
+    expect(crm.updates, isEmpty);
+  });
+
+  test('no mask meloloskan gate dan mengirim foto', () async {
+    final crm = FakeCrm();
+    final controller = buildController(crm);
+    addTearDown(controller.close);
+    final flow = CaptureFlow(
+      cubit: controller,
+      camera: FakeCameraService(
+        photoBytes: Uint8List.fromList(
+          img.encodeJpg(img.Image(width: 32, height: 32)),
+        ),
+      ),
+      detector: PassingDetector(),
+      maskClassifier: FakeMaskClassifier(MaskLabel.noMask),
+    );
+
+    await controller.scan('V-1');
+    controller.requestCheckin();
+    await flow.captureAndSubmit();
+
+    expect(controller.phase, KioskPhase.success);
+    expect(crm.updates, hasLength(1));
+    expect(crm.updates.single.status, 'in');
   });
 }

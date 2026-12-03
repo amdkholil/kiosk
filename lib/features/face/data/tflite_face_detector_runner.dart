@@ -63,13 +63,10 @@ class TfliteFaceDetectorRunner implements FaceDetectorRunner {
       1,
       (_) => List<List<List<double>>>.generate(
         size,
-        (y) => List<List<double>>.generate(
-          size,
-          (x) {
-            final offset = (y * size + x) * 3;
-            return <double>[flat[offset], flat[offset + 1], flat[offset + 2]];
-          },
-        ),
+        (y) => List<List<double>>.generate(size, (x) {
+          final offset = (y * size + x) * 3;
+          return <double>[flat[offset], flat[offset + 1], flat[offset + 2]];
+        }),
       ),
     );
   }
@@ -81,10 +78,7 @@ class TfliteFaceDetectorRunner implements FaceDetectorRunner {
     if (shape.length == 1) {
       return List<double>.filled(shape.first, 0);
     }
-    return List<Object>.generate(
-      shape.first,
-      (_) => _zeros(shape.sublist(1)),
-    );
+    return List<Object>.generate(shape.first, (_) => _zeros(shape.sublist(1)));
   }
 
   List<double> _flatten(Object? value) {

@@ -32,16 +32,16 @@ Widget _host(Widget modal) {
     home: Material(
       color: KioskPalette.background,
       child: SizedBox(
-      key: const Key('modal-preview'),
-      width: 768,
-      height: 1366,
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          const ColoredBox(color: KioskPalette.background),
-          KioskScrim(child: Center(child: modal)),
-        ],
-      ),
+        key: const Key('modal-preview'),
+        width: 768,
+        height: 1366,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            const ColoredBox(color: KioskPalette.background),
+            KioskScrim(child: Center(child: modal)),
+          ],
+        ),
       ),
     ),
   );

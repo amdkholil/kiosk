@@ -31,11 +31,7 @@ class MultiFrameGate {
 
   List<FrameSample> get samples => List<FrameSample>.unmodifiable(_samples);
 
-  void add(
-    FaceVisibilityResult result, {
-    DateTime? at,
-    double sharpness = 0,
-  }) {
+  void add(FaceVisibilityResult result, {DateTime? at, double sharpness = 0}) {
     final timestamp = at ?? DateTime.now();
     _samples.add(
       FrameSample(result: result, at: timestamp, sharpness: sharpness),
@@ -48,9 +44,7 @@ class MultiFrameGate {
   }
 
   void _purge(DateTime reference) {
-    _samples.removeWhere(
-      (sample) => reference.difference(sample.at) > window,
-    );
+    _samples.removeWhere((sample) => reference.difference(sample.at) > window);
   }
 
   FrameSample? get bestSample {

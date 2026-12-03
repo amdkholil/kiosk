@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/ui/theme/app_theme.dart';
 import 'features/camera/domain/camera_service.dart';
+import 'features/face/domain/face_monitor.dart';
 import 'features/kiosk/domain/kiosk_action.dart';
 import 'features/kiosk/domain/kiosk_state_machine.dart';
 import 'features/kiosk/presentation/kiosk_cubit.dart';
@@ -21,6 +22,7 @@ class KioskApp extends StatelessWidget {
     required this.cameraService,
     required this.media,
     required this.audio,
+    this.faceMonitor,
     this.onCaptureRequested,
     this.onClose,
   });
@@ -29,6 +31,7 @@ class KioskApp extends StatelessWidget {
   final CameraService cameraService;
   final MediaCubit media;
   final KioskAudio audio;
+  final FaceMonitor? faceMonitor;
   final VoidCallback? onCaptureRequested;
   final VoidCallback? onClose;
 
@@ -48,6 +51,7 @@ class KioskApp extends StatelessWidget {
             cubit: cubit,
             cameraService: cameraService,
             media: media,
+            faceMonitor: faceMonitor,
             onCaptureRequested: onCaptureRequested,
             onClose: onClose,
           ),
@@ -124,7 +128,9 @@ class _KioskAudioListenerState extends State<_KioskAudioListener> {
         );
         break;
       case KioskPhase.checkinReady:
-        if (previous == KioskPhase.validating) {
+      case KioskPhase.checkoutReady:
+        if (previous == KioskPhase.validating ||
+            previous == KioskPhase.checkoutValidating) {
           unawaited(widget.audio.play('assets/audio/noface.mp3'));
         }
         break;

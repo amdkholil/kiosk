@@ -32,6 +32,28 @@ void main() {
       expect(visitor.canCheckin, isFalse);
     });
 
+    test('path photo tidak dipakai sebagai photoData', () {
+      final visitor = VisitorDetail.fromJson(<String, dynamic>{
+        'nomorvisit': 'V-4',
+        'status': 'in',
+        'levelone_validation': true,
+        'photo': '1911/a25a280f889344f6b4d6bb16ba71f281.jpg',
+      });
+
+      expect(visitor.photoData, isNull);
+    });
+
+    test('photo_data base64 tetap dipakai', () {
+      final visitor = VisitorDetail.fromJson(<String, dynamic>{
+        'nomorvisit': 'V-5',
+        'status': 'in',
+        'levelone_validation': true,
+        'photo_data': 'base64-photo',
+      });
+
+      expect(visitor.photoData, 'base64-photo');
+    });
+
     test('status out dan validasi gagal tidak mengizinkan aksi', () {
       final visitor = VisitorDetail.fromJson(<String, dynamic>{
         'nomorvisit': 'V-2',

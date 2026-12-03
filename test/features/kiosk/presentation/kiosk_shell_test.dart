@@ -7,6 +7,7 @@ import 'package:rebuild_flutter/core/clock/clock.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/logging/redacting_logger.dart';
 import 'package:rebuild_flutter/features/kiosk/data/crm/crm_client.dart';
+import 'package:rebuild_flutter/features/kiosk/domain/kiosk_state_machine.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/kiosk_cubit.dart';
 import 'package:rebuild_flutter/features/kiosk/domain/visitor.dart';
 import 'package:rebuild_flutter/features/face/domain/face_observation.dart';
@@ -72,8 +73,7 @@ class _PendingCrm implements CrmClient {
   Future<VisitorDetail> getVisitorDetail(
     String code, {
     CancellationToken? cancelToken,
-  }) =>
-      completer.future;
+  }) => completer.future;
 
   @override
   Future<void> updateStatus(
@@ -170,9 +170,7 @@ void main() {
     final controller = buildController();
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
 
     expect(find.byType(IdleScreen), findsOneWidget);
     expect(find.byKey(const Key('home-prompt')), findsOneWidget);
@@ -182,9 +180,7 @@ void main() {
     final controller = buildController();
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await tester.enterText(find.byKey(const Key('hidden-code-input')), 'V-1');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
@@ -199,9 +195,7 @@ void main() {
     final controller = buildController(manualEntryEnabled: false);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
 
     expect(find.byKey(const Key('hidden-code-input')), findsNothing);
     expect(find.byKey(const Key('visible-code-input')), findsNothing);
@@ -213,9 +207,7 @@ void main() {
     final controller = buildController(manualEntryVisible: true);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await tester.pump();
 
     expect(find.byKey(const Key('visible-code-input')), findsOneWidget);
@@ -230,9 +222,7 @@ void main() {
     final controller = buildController(manualEntryVisible: true);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await tester.pump();
     await tester.enterText(find.byKey(const Key('visible-code-input')), 'V-1');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -247,9 +237,7 @@ void main() {
     final controller = buildController(manualEntryVisible: true);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await tester.pump();
     await tester.enterText(find.byKey(const Key('visible-code-input')), 'V-1');
     await tester.tap(find.byKey(const Key('visible-code-submit')));
@@ -263,9 +251,7 @@ void main() {
     final controller = buildController(manualEntryVisible: true);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await tester.pump();
     await tester.enterText(find.byKey(const Key('visible-code-input')), '   ');
     await tester.tap(find.byKey(const Key('visible-code-submit')));
@@ -305,15 +291,46 @@ void main() {
     expect(captures, 1);
   });
 
+  testWidgets('check-out memicu capture otomatis', (tester) async {
+    final detail = VisitorDetail.fromJson(<String, dynamic>{
+      'nomorvisit': 'V-1',
+      'status': 'in',
+      'levelone_validation': true,
+      'company': 'DTP',
+      'name': 'Budi',
+      'visitfordescription': 'Meeting',
+    });
+    final controller = buildController(crm: _ConfigurableCrm(detail: detail));
+    addTearDown(controller.close);
+    var captures = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KioskShell(
+          cubit: controller,
+          onCaptureRequested: () => captures++,
+        ),
+      ),
+    );
+    await controller.scan('V-1');
+    await tester.pump();
+    expect(find.text('Check Out'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('primary-action')));
+    await tester.pump();
+    expect(controller.phase, KioskPhase.checkoutCapturing);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(captures, 1);
+  });
+
   testWidgets('scan menampilkan data pengunjung dan tombol Check In', (
     tester,
   ) async {
     final controller = buildController();
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await controller.scan('V-1');
     await tester.pump();
 
@@ -326,9 +343,7 @@ void main() {
     final controller = buildController();
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await controller.scan('V-1');
     await tester.pump();
     await tester.tap(find.byKey(const Key('primary-action')));
@@ -348,9 +363,7 @@ void main() {
     final controller = buildController();
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await controller.scan('V-1');
     await tester.pump();
     await tester.tap(find.byKey(const Key('primary-action')));
@@ -376,9 +389,7 @@ void main() {
     final controller = buildController(autoReturn: true);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await controller.scan('V-1');
     await tester.pump();
     await tester.tap(find.byKey(const Key('primary-action')));
@@ -410,9 +421,7 @@ void main() {
     );
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await controller.scan('V-1');
     await tester.pump();
 
@@ -428,9 +437,7 @@ void main() {
     );
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
     await controller.scan('V-1');
     await tester.pump();
 
@@ -483,9 +490,7 @@ void main() {
     final controller = buildController(crm: crm);
     addTearDown(controller.close);
 
-    await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
 
     final pending = controller.scan('V-1');
     await tester.pump();
@@ -525,10 +530,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: KioskShell(
-          cubit: controller,
-          onClose: () => closeTaps++,
-        ),
+        home: KioskShell(cubit: controller, onClose: () => closeTaps++),
       ),
     );
     await controller.scan('V-1');
@@ -556,7 +558,9 @@ void main() {
     addTearDown(media.close);
 
     await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller, media: media)),
+      MaterialApp(
+        home: KioskShell(cubit: controller, media: media),
+      ),
     );
     await tester.pump();
 
@@ -565,4 +569,24 @@ void main() {
     expect(find.byKey(const Key('home-slide-dot-1')), findsOneWidget);
   });
 
+  testWidgets('Cancel di verifikasi kembali ke idle dan membersihkan data', (
+    tester,
+  ) async {
+    final controller = buildController();
+    addTearDown(controller.close);
+
+    await tester.pumpWidget(MaterialApp(home: KioskShell(cubit: controller)));
+    await controller.scan('V-1');
+    await tester.pump();
+    expect(find.byType(VerifyScreen), findsOneWidget);
+    expect(controller.visitor, isNotNull);
+
+    await tester.tap(find.byKey(const Key('cancel-action')));
+    await tester.pump();
+
+    expect(find.byType(IdleScreen), findsOneWidget);
+    expect(find.byType(VerifyScreen), findsNothing);
+    expect(controller.visitor, isNull);
+    expect(controller.phase, KioskPhase.idle);
+  });
 }

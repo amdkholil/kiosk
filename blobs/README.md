@@ -1,37 +1,35 @@
-# TensorFlow Lite Native Library (Windows)
+# TensorFlow Lite Native Library (Windows + Linux)
 
-`tflite_flutter` memuat DLL dari:
+`tflite_flutter` memuat library native dari folder `blobs/` di samping
+executable:
 
 ```
-<folder exe>/blobs/libtensorflowlite_c-win.dll
+<folder exe>/blobs/libtensorflowlite_c-win.dll     # Windows x64
+<folder exe>/blobs/libtensorflowlite_c-linux.so    # Linux x86_64
 ```
 
-`windows/CMakeLists.txt` menyalin DLL ini ke bundle saat build.
+`windows/CMakeLists.txt` dan `linux/CMakeLists.txt` menyalin library yang
+sesuai ke bundle saat build.
 
 ## Isi repo
 
-Repo sudah menyertakan:
+| Platform | File | Sumber | SHA-256 |
+|---|---|---|---|
+| Windows x64 | `blobs/libtensorflowlite_c-win.dll` | [`tphakala/tflite_c` v2.17.1](https://github.com/tphakala/tflite_c/releases/tag/v2.17.1), asli `tensorflowlite_c-2.17.1.dll` | `882e6d8f9866ff84f23d4b964c145b7f0f0a8907fa830dcd8c499e7c46bf3365` |
+| Linux x86_64 | `blobs/libtensorflowlite_c-linux.so` | [`tphakala/tflite_c` v2.17.1](https://github.com/tphakala/tflite_c/releases/tag/v2.17.1), asli `libtensorflowlite_c.so.2.17.1` | `25465edb5cd7aadd00249d4d28f1d922ce5cc90195ad4403458111dd63493bae` |
 
-```
-blobs/libtensorflowlite_c-win.dll
-```
+Lisensi: Apache-2.0 (TensorFlow).
 
-Berasal dari prebuilt TensorFlow Lite C **v2.17.1** (Windows x64) milik
-[`tphakala/tflite_c`](https://github.com/tphakala/tflite_c/releases/tag/v2.17.1),
-nama asli `tensorflowlite_c-2.17.1.dll`, lalu di-rename agar sesuai dengan
-nama yang dicari `tflite_flutter`.
-
-- SHA-256: `882e6d8f9866ff84f23d4b964c145b7f0f0a8907fa830dcd8c499e7c46bf3365`
-- Lisensi: Apache-2.0 (TensorFlow)
-
-## Mengganti DLL
+## Mengganti library
 
 Jika ingin memakai build TensorFlow Lite sendiri:
 
-1. Build library C untuk Windows x64 mengikuti panduan resmi:
+1. Build library C untuk platform target mengikuti panduan resmi:
    - https://www.tensorflow.org/lite/guide/build_cmake
-2. Timpa `blobs/libtensorflowlite_c-win.dll` dengan DLL hasil build.
-3. Pastikan arsitekturnya x64 dan nama file tetap sama.
+2. Timpa file di `blobs/` dengan hasil build.
+3. Pastikan arsitekturnya sesuai (Windows x64 atau Linux x86_64) dan nama file
+   tetap sama seperti tabel di atas.
+4. Catat sumber dan checksum baru di README ini.
 
-Tanpa DLL, aplikasi tetap bisa di-build, tetapi inferensi TFLite akan gagal dan
-capture menampilkan pesan model tidak tersedia.
+Tanpa library, aplikasi tetap bisa di-build, tetapi inferensi TFLite akan gagal
+dan capture menampilkan pesan model tidak tersedia.

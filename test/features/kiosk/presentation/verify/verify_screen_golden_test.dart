@@ -32,6 +32,7 @@ Widget _host({required String status, required String label}) {
       visitor: _visitor(status),
       actionLabel: label,
       onAction: () {},
+      onCancel: () {},
     ),
   );
 }

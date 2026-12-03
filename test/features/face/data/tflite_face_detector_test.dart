@@ -8,11 +8,7 @@ import 'package:rebuild_flutter/features/face/data/face_detector_runner.dart';
 import 'package:rebuild_flutter/features/face/data/tflite_face_detector.dart';
 
 class FakeRunner implements FaceDetectorRunner {
-  FakeRunner({
-    required this.output,
-    this.inputSize = 128,
-    this.loadError,
-  });
+  FakeRunner({required this.output, this.inputSize = 128, this.loadError});
 
   final FaceDetectorRawOutput output;
   @override
@@ -113,17 +109,19 @@ void main() {
     expect(observation.faceDetected, isFalse);
   });
 
-  test('kegagalan memuat model menjadi FaceDetectorUnavailableException',
-      () async {
-    final runner = FakeRunner(
-      output: outputWithoutFace(),
-      loadError: StateError('native library tidak ditemukan'),
-    );
-    final detector = TfliteFaceDetector(runner: runner);
+  test(
+    'kegagalan memuat model menjadi FaceDetectorUnavailableException',
+    () async {
+      final runner = FakeRunner(
+        output: outputWithoutFace(),
+        loadError: StateError('native library tidak ditemukan'),
+      );
+      final detector = TfliteFaceDetector(runner: runner);
 
-    await expectLater(
-      detector.detect(patternedImage()),
-      throwsA(isA<FaceDetectorUnavailableException>()),
-    );
-  });
+      await expectLater(
+        detector.detect(patternedImage()),
+        throwsA(isA<FaceDetectorUnavailableException>()),
+      );
+    },
+  );
 }

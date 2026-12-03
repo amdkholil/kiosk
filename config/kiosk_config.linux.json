@@ -38,5 +38,6 @@
   "ntfy_topic": "kiosK2",
   "request_timeout_ms": 8000,
   "max_get_retries": 2,
-  "manual_entry_enabled": true
+  "manual_entry_enabled": true,
+  "manual_entry_visible": true
 }

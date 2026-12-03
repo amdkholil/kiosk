@@ -11,6 +11,7 @@ Jalankan:
 """
 
 import argparse
+import base64
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -57,7 +58,41 @@ VISITORS = {
         "photo_data": "",
         "checkin_at": "",
     },
+    "V-005": {
+        "nomorvisit": "V-005",
+        "status": "waiting",
+        "levelone_validation": True,
+        "company": "DTP",
+        "name": "Belum Validasi Data",
+        "visitfordescription": "validasidata=false",
+        "photo_data": "",
+        "checkin_at": "",
+    },
+    "V-006": {
+        "nomorvisit": "V-006",
+        "status": "in",
+        "levelone_validation": True,
+        "company": "DTP",
+        "name": "Restricted Area",
+        "visitfordescription": "Masih di Data Hall",
+        "photo_data": "",
+        "checkin_at": "2026-01-01T09:00:00.000Z",
+    },
 }
+
+ACTIVE_RESTRICTIONS = {"V-006": 1}
+
+EXPECTED_AUTH = None
+
+
+def _rejection(code, status, data, error=True):
+    return {
+        "nomorvisit": code,
+        "status": status,
+        "error": error,
+        "detail": "",
+        "data": data,
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -68,6 +103,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _authorized(self):
+        if EXPECTED_AUTH is None:
+            return True
+        header = self.headers.get("Authorization", "")
+        return header == EXPECTED_AUTH
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -81,10 +122,33 @@ class Handler(BaseHTTPRequestHandler):
             and parts[1] == "api"
             and parts[2] == "detail"
         ):
+            if not self._authorized():
+                print("[mock-crm] GET detail -> Not Authentication", flush=True)
+                self._json(400, _rejection("", "Not Authentication", {}))
+                return
             code = parts[3]
             visitor = VISITORS.get(code)
             if visitor is None:
-                self._json(404, {"error": "visitor tidak ditemukan"})
+                print(f"[mock-crm] GET detail {code} -> ERROR (not found)", flush=True)
+                self._json(400, _rejection(code, "ERROR", {}))
+                return
+            if visitor["status"] == "out":
+                print(f"[mock-crm] GET detail {code} -> Your status is out", flush=True)
+                self._json(
+                    400,
+                    _rejection(code, "Your status is out", visitor, error=False),
+                )
+                return
+            if code == "V-004":
+                print(f"[mock-crm] GET detail {code} -> Not Validation Level One", flush=True)
+                self._json(
+                    400,
+                    _rejection(code, "Not Validation Level One", visitor),
+                )
+                return
+            if code == "V-005":
+                print(f"[mock-crm] GET detail {code} -> Not Validation", flush=True)
+                self._json(400, _rejection(code, "Not Validation", visitor))
                 return
             print(
                 f"[mock-crm] GET detail {code} -> {visitor['status']}",
@@ -103,6 +167,10 @@ class Handler(BaseHTTPRequestHandler):
             and parts[1] == "api"
             and parts[3] == "status"
         ):
+            if not self._authorized():
+                print("[mock-crm] PUT status -> Not Authentication", flush=True)
+                self._json(400, _rejection("", "Not Authentication", {}))
+                return
             code = parts[2]
             visitor = VISITORS.get(code)
             if visitor is None:
@@ -115,6 +183,22 @@ class Handler(BaseHTTPRequestHandler):
             photo = form.get("photo_data", [""])[0]
             checkin_at = form.get("checkin_at", [""])[0]
             checkout_at = form.get("checkout_at", [""])[0]
+
+            active = ACTIVE_RESTRICTIONS.get(code, 0)
+            if status == "out" and active:
+                print(
+                    f"[mock-crm] PUT {code} -> 409 active restricted area",
+                    flush=True,
+                )
+                self._json(
+                    409,
+                    {
+                        "error": "Visitor still has active restricted area.",
+                        "code": "active_restricted_area",
+                        "active_restrictions": active,
+                    },
+                )
+                return
 
             visitor["status"] = status
             visitor["photo_data"] = ""
@@ -140,10 +224,23 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global EXPECTED_AUTH
     parser = argparse.ArgumentParser(description="Mock CRM untuk kiosk")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8002)
+    parser.add_argument(
+        "--username",
+        default=None,
+        help="Jika diisi, Basic Auth wajib cocok (untuk uji Not Authentication)",
+    )
+    parser.add_argument("--password", default="")
     args = parser.parse_args()
+
+    if args.username is not None:
+        token = base64.b64encode(
+            f"{args.username}:{args.password}".encode("utf-8")
+        ).decode("ascii")
+        EXPECTED_AUTH = f"Basic {token}"
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(
@@ -152,9 +249,17 @@ def main():
     )
     print(
         "[mock-crm] kode uji: V-001 (waiting), V-002 (in), "
-        "V-003 (out), V-004 (belum validasi)",
+        "V-003 (out), V-004 (Not Validation Level One), "
+        "V-005 (Not Validation), V-006 (checkout 409 restricted area); "
+        "kode lain -> ERROR (404 envelope)",
         flush=True,
     )
+    if EXPECTED_AUTH is not None:
+        print(
+            "[mock-crm] Basic Auth diwajibkan; kredensial salah -> "
+            "Not Authentication",
+            flush=True,
+        )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -11,9 +11,13 @@ abstract class CameraService {
 
   bool get isReady;
 
+  bool get previewMirrored;
+
   String? get errorMessage;
 
   Widget buildPreview({BoxFit fit = BoxFit.cover});
+
+  CameraLiveFrame? latestFrame();
 
   Future<CameraCapture> capture();
 }

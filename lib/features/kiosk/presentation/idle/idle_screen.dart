@@ -36,112 +36,98 @@ class IdleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = Stack(
       children: <Widget>[
-            const Positioned(
-              left: KioskSpacing.page,
-              top: 18,
-              width: 344,
-              height: 90,
-              child: _HeaderLogo(),
+        const Positioned(
+          left: KioskSpacing.page,
+          top: 18,
+          width: 344,
+          height: 90,
+          child: _HeaderLogo(),
+        ),
+        Positioned(left: 220, top: 30, width: 508, child: _Clock(now: now)),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 126,
+          width: 688,
+          height: 1,
+          child: ColoredBox(color: KioskColors.borderSoft),
+        ),
+        Positioned(
+          left: KioskSpacing.page,
+          top: 152,
+          width: 688,
+          height: 432,
+          child: _HeroCard(
+            video: video,
+            title: mediaTitle,
+            subtitle: mediaSubtitle,
+            count: mediaCount,
+            active: activeSlide,
+          ),
+        ),
+        const Positioned(
+          left: KioskSpacing.page,
+          top: 616,
+          width: 688,
+          height: 520,
+          child: _ScanCard(),
+        ),
+        const Positioned(
+          left: KioskSpacing.page,
+          top: 1160,
+          width: 688,
+          height: 120,
+          child: _Steps(),
+        ),
+        if (manualInput != null)
+          Positioned(
+            left: 100,
+            top: 1300,
+            width: 568,
+            height: 56,
+            child: manualInput!,
+          )
+        else
+          const Positioned(
+            left: 184,
+            top: 1236,
+            width: 400,
+            height: 40,
+            child: _ScannerPill(),
+          ),
+        if (manualInput == null) ...<Widget>[
+          Positioned(
+            left: KioskSpacing.page,
+            top: 1290,
+            width: 688,
+            height: 1,
+            child: ColoredBox(color: KioskColors.borderSoft),
+          ),
+          Positioned(
+            left: KioskSpacing.page,
+            top: 1306,
+            width: 470,
+            height: 18,
+            child: Text(
+              'Need help? Contact the visitor security officer',
+              style: KioskText.style(size: 12, color: KioskColors.textMuted),
             ),
-            Positioned(
-              left: 220,
-              top: 30,
-              width: 508,
-              child: _Clock(now: now),
+          ),
+          Positioned(
+            left: 520,
+            top: 1306,
+            width: 208,
+            height: 18,
+            child: Text(
+              'AREA31  ·  v1.0',
+              textAlign: TextAlign.right,
+              style: KioskText.style(size: 11, color: KioskColors.textMuted),
             ),
-            Positioned(
-              left: KioskSpacing.page,
-              top: 126,
-              width: 688,
-              height: 1,
-              child: ColoredBox(color: KioskColors.borderSoft),
-            ),
-            Positioned(
-              left: KioskSpacing.page,
-              top: 152,
-              width: 688,
-              height: 432,
-              child: _HeroCard(
-                video: video,
-                title: mediaTitle,
-                subtitle: mediaSubtitle,
-                count: mediaCount,
-                active: activeSlide,
-              ),
-            ),
-            const Positioned(
-              left: KioskSpacing.page,
-              top: 616,
-              width: 688,
-              height: 520,
-              child: _ScanCard(),
-            ),
-            const Positioned(
-              left: KioskSpacing.page,
-              top: 1160,
-              width: 688,
-              height: 120,
-              child: _Steps(),
-            ),
-            if (manualInput != null)
-              Positioned(
-                left: 100,
-                top: 1300,
-                width: 568,
-                height: 56,
-                child: manualInput!,
-              )
-            else
-              const Positioned(
-                left: 184,
-                top: 1236,
-                width: 400,
-                height: 40,
-                child: _ScannerPill(),
-              ),
-            if (manualInput == null) ...<Widget>[
-              Positioned(
-                left: KioskSpacing.page,
-                top: 1290,
-                width: 688,
-                height: 1,
-                child: ColoredBox(color: KioskColors.borderSoft),
-              ),
-              Positioned(
-                left: KioskSpacing.page,
-                top: 1306,
-                width: 470,
-                height: 18,
-                child: Text(
-                  'Need help? Contact the visitor security officer',
-                  style: KioskText.style(
-                    size: 12,
-                    color: KioskColors.textMuted,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 520,
-                top: 1306,
-                width: 208,
-                height: 18,
-                child: Text(
-                  'AREA31  ·  v1.0',
-                  textAlign: TextAlign.right,
-                  style: KioskText.style(
-                    size: 11,
-                    color: KioskColors.textMuted,
-                  ),
-                ),
-              ),
-            ],
+          ),
+        ],
       ],
     );
     if (embedded) {
-      return ColoredBox(
-        color: KioskColors.background,
-        child: content,
-      );
+      return ColoredBox(color: KioskColors.background, child: content);
     }
     return Scaffold(
       backgroundColor: KioskColors.background,
@@ -324,7 +310,10 @@ class _HeroCard extends StatelessWidget {
             width: 460,
             child: Text(
               subtitle,
-              style: KioskText.style(size: 14, color: KioskColors.textSecondary),
+              style: KioskText.style(
+                size: 14,
+                color: KioskColors.textSecondary,
+              ),
             ),
           ),
           if (count > 1)
@@ -421,12 +410,7 @@ class _ScanCard extends StatelessWidget {
               ),
             ),
           ),
-          const Positioned(
-            left: 0,
-            top: 134,
-            right: 0,
-            child: _ScanChevrons(),
-          ),
+          const Positioned(left: 0, top: 134, right: 0, child: _ScanChevrons()),
           Positioned(
             left: 244,
             top: 202,
@@ -563,7 +547,9 @@ class _ScanCorner extends StatelessWidget {
                 ),
               ),
               Align(
-                alignment: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+                alignment: isLeft
+                    ? Alignment.centerLeft
+                    : Alignment.centerRight,
                 child: Container(
                   width: thickness,
                   height: length,
@@ -597,12 +583,7 @@ class _QrPainter extends CustomPainter {
       paint,
     );
     canvas.drawRect(
-      Rect.fromLTWH(
-        origin.dx + cell,
-        origin.dy + cell,
-        cell * 5,
-        cell * 5,
-      ),
+      Rect.fromLTWH(origin.dx + cell, origin.dy + cell, cell * 5, cell * 5),
       Paint()..color = const Color(0xFF0A0806),
     );
     canvas.drawRect(
@@ -733,19 +714,14 @@ class _Step extends StatelessWidget {
                 title,
                 style: KioskText.style(
                   size: 15,
-                  color: active
-                      ? KioskColors.text
-                      : KioskColors.textSecondary,
+                  color: active ? KioskColors.text : KioskColors.textSecondary,
                   weight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: KioskText.style(
-                  size: 12,
-                  color: KioskColors.textMuted,
-                ),
+                style: KioskText.style(size: 12, color: KioskColors.textMuted),
               ),
             ],
           ),
@@ -803,7 +779,6 @@ class _ScannerPill extends StatelessWidget {
     );
   }
 }
-
 
 class _ChevronPainter extends CustomPainter {
   const _ChevronPainter();

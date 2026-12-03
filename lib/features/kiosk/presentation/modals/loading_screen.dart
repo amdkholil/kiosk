@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 
 class LoadingScreen extends StatelessWidget {
-  const LoadingScreen({
-    super.key,
-    required this.message,
-    this.onClose,
-  });
+  const LoadingScreen({super.key, required this.message, this.onClose});
 
   final String message;
   final VoidCallback? onClose;

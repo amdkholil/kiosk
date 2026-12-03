@@ -67,7 +67,7 @@
 
 - [x] 10.1 Jalankan `flutter analyze` dan `flutter test`; verifikasi tidak ada error/warning baru dan seluruh test lulus
 - [x] 10.2 Jalankan `openspec validate kiosk-ui-redesign --strict`; verifikasi change valid tanpa warning
-- [ ] 10.3 Jalankan kiosk di Linux (`KIOSK_DEMO=true`, `KIOSK_CONFIG=config/kiosk_config.linux.json`) dan verifikasi idle, modal loading/success/denied/error, serta perpindahan slide media secara manual
+- [x] 10.3 Jalankan kiosk di Linux (`KIOSK_DEMO=true`, `KIOSK_CONFIG=config/kiosk_config.linux.json`) dan verifikasi idle, modal loading/success/denied/error, serta perpindahan slide media secara manual
 
 ## Workflow follow-up
 

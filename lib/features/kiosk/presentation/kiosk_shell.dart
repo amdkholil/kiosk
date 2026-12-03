@@ -11,6 +11,7 @@ import '../../media/presentation/kiosk_video.dart';
 import '../../media/presentation/media_cubit.dart';
 import '../../media/presentation/media_state.dart';
 import '../../media/presentation/kiosk_video_player.dart';
+import '../../face/domain/face_monitor.dart';
 import '../domain/kiosk_action.dart';
 import '../domain/kiosk_state_machine.dart';
 import 'idle/idle_screen.dart';
@@ -30,6 +31,7 @@ class KioskShell extends StatelessWidget {
     required this.cubit,
     this.cameraService,
     this.media,
+    this.faceMonitor,
     this.onCaptureRequested,
     this.onClose,
   });
@@ -37,6 +39,7 @@ class KioskShell extends StatelessWidget {
   final KioskCubit cubit;
   final CameraService? cameraService;
   final MediaCubit? media;
+  final FaceMonitor? faceMonitor;
   final VoidCallback? onCaptureRequested;
   final VoidCallback? onClose;
 
@@ -50,37 +53,34 @@ class KioskShell extends StatelessWidget {
         final cameraReady = cameraService?.isReady ?? false;
         final modal = _modalFor(state);
         final showIdleInput =
-            state.phase == KioskPhase.idle &&
-            cubit.config.manualEntryEnabled;
+            state.phase == KioskPhase.idle && cubit.config.manualEntryEnabled;
         final showHiddenInput =
             showIdleInput && !cubit.config.manualEntryVisible;
 
         return Material(
           color: KioskColors.background,
           child: KioskCanvas(
-          onClose: onClose,
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child: _baseScreen(state, cameraPreview, cameraReady),
-              ),
-              if (modal != null)
+            onClose: onClose,
+            child: Stack(
+              children: <Widget>[
                 Positioned.fill(
-                  child: KioskScrim(
-                    child: Center(child: modal),
+                  child: _baseScreen(state, cameraPreview, cameraReady),
+                ),
+                if (modal != null)
+                  Positioned.fill(
+                    child: KioskScrim(child: Center(child: modal)),
                   ),
-                ),
-              if (showHiddenInput)
-                Positioned(
-                  left: -2,
-                  top: -2,
-                  width: 1,
-                  height: 1,
-                  child: HiddenCodeInput(onSubmit: cubit.scan),
-                ),
-            ],
+                if (showHiddenInput)
+                  Positioned(
+                    left: -2,
+                    top: -2,
+                    width: 1,
+                    height: 1,
+                    child: HiddenCodeInput(onSubmit: cubit.scan),
+                  ),
+              ],
+            ),
           ),
-        ),
         );
       },
     );
@@ -106,10 +106,21 @@ class KioskShell extends StatelessWidget {
       );
     }
 
-    final isCheckout = state.phase == KioskPhase.checkoutReady ||
+    final isCheckout =
+        state.phase == KioskPhase.checkoutReady ||
+        state.phase == KioskPhase.checkoutCapturing ||
+        state.phase == KioskPhase.checkoutValidating ||
         state.lastAction == KioskAction.checkout;
-    final showAction = state.phase == KioskPhase.checkinReady ||
+    final showAction =
+        state.phase == KioskPhase.checkinReady ||
         state.phase == KioskPhase.checkoutReady;
+    final showLiveFace =
+        state.phase == KioskPhase.checkinReady ||
+        state.phase == KioskPhase.checkoutReady ||
+        state.phase == KioskPhase.capturing ||
+        state.phase == KioskPhase.validating ||
+        state.phase == KioskPhase.checkoutCapturing ||
+        state.phase == KioskPhase.checkoutValidating;
     final verify = VerifyScreen(
       embedded: true,
       visitor: visitor,
@@ -117,8 +128,12 @@ class KioskShell extends StatelessWidget {
       onAction: isCheckout ? cubit.requestCheckout : cubit.requestCheckin,
       cameraPreview: cameraPreview,
       cameraReady: cameraReady,
+      faceMonitor: showLiveFace ? faceMonitor : null,
       hideAction: !showAction,
-      overlay: state.phase == KioskPhase.validating
+      onCancel: cubit.reset,
+      overlay:
+          state.phase == KioskPhase.validating ||
+              state.phase == KioskPhase.checkoutValidating
           ? ValidationOverlay(
               result: state.gateResult,
               onRetry: cubit.retryCapture,
@@ -131,7 +146,8 @@ class KioskShell extends StatelessWidget {
           : null,
     );
 
-    if (state.phase == KioskPhase.capturing) {
+    if (state.phase == KioskPhase.capturing ||
+        state.phase == KioskPhase.checkoutCapturing) {
       return _AutoCapture(onCapture: onCaptureRequested, child: verify);
     }
     return verify;
@@ -145,8 +161,9 @@ class KioskShell extends StatelessWidget {
       activeSlide: mediaState?.index ?? 0,
       mediaTitle: mediaState?.title ?? 'Welcome to AREA31',
       mediaSubtitle: mediaState?.subtitle ?? 'Scan your pass to get started',
-      manualInput:
-          showVisibleInput ? VisibleCodeInput(onSubmit: cubit.scan) : null,
+      manualInput: showVisibleInput
+          ? VisibleCodeInput(onSubmit: cubit.scan)
+          : null,
     );
   }
 
@@ -205,6 +222,8 @@ class KioskShell extends StatelessWidget {
       case KioskPhase.checkoutReady:
       case KioskPhase.capturing:
       case KioskPhase.validating:
+      case KioskPhase.checkoutCapturing:
+      case KioskPhase.checkoutValidating:
         return null;
     }
   }

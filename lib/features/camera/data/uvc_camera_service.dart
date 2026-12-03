@@ -1,0 +1,258 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
+import 'package:image/image.dart' as img;
+
+import '../../../core/config/app_config.dart';
+import '../../face/domain/gray_image.dart';
+import '../domain/camera_frame.dart';
+import '../domain/camera_service.dart';
+import 'linux_camera_modes.dart';
+
+/// Kamera UVC/USB untuk Linux dan Windows.
+///
+/// Lifecycle mengikuti [CameraService]: [initialize] membuka kamera pertama
+/// yang dipilih lewat `camera_index`, [capture] mengambil JPEG dari frame
+/// terbaru, dan [dispose] melepas texture serta koneksi USB.
+class UvcCameraService implements CameraService {
+  UvcCameraService({required this.config, UvcCamera? camera})
+    : _camera = camera ?? UvcCamera();
+
+  final AppConfig config;
+  final UvcCamera _camera;
+  final _CameraNotifier _notifier = _CameraNotifier();
+
+  bool _ready = false;
+  bool _initializing = false;
+  bool _disposed = false;
+  String? _errorMessage;
+  int? _textureId;
+  UvcCameraMode? _mode;
+
+  @override
+  Listenable get listenable => _notifier;
+
+  @override
+  bool get isReady => _ready;
+
+  @override
+  bool get previewMirrored => Platform.isLinux;
+
+  @override
+  String? get errorMessage => _errorMessage;
+
+  @override
+  Future<void> initialize() async {
+    if (_disposed || _initializing || _ready) {
+      return;
+    }
+    _initializing = true;
+    _errorMessage = null;
+    _notifier.notify();
+
+    try {
+      final devices = await _camera.listUsbDevices();
+      debugPrint('UVC devices found: ${devices.length}');
+      if (devices.isEmpty) {
+        _errorMessage = 'Camera not found';
+        debugPrint('UVC init failed: $_errorMessage');
+        return;
+      }
+
+      final index = config.cameraIndex.clamp(0, devices.length - 1).toInt();
+      final device = devices[index];
+      if (!device.hasPermission) {
+        _errorMessage =
+            'Izin akses kamera USB belum diberikan untuk ${device.displayName}. '
+            'Jalankan aturan udev untuk vendor/product kamera.';
+        debugPrint('UVC init failed: $_errorMessage');
+        return;
+      }
+
+      await _camera.openUsbDevice(device.deviceId);
+      final textureId = await _camera.createPreviewTexture();
+      _textureId = textureId;
+      final modes = _camera.supportedModes();
+      if (modes.isEmpty) {
+        throw StateError('Kamera tidak melaporkan mode preview');
+      }
+
+      final candidates = orderLinuxCameraModes(
+        modes,
+        targetWidth: config.cameraWidth,
+        targetHeight: config.cameraHeight,
+      );
+      final result = await _camera.startPreviewAuto(
+        candidates: candidates,
+        preference: UvcAutoPreviewPreference.quality,
+        maxCandidates: 8,
+      );
+      if (!result.success || result.mode == null) {
+        final reason = result.attempts.isEmpty
+            ? 'tidak ada mode kamera'
+            : (result.attempts.last.lastError ?? 'mode kamera gagal');
+        throw StateError('Kamera gagal memulai preview: $reason');
+      }
+
+      final mode = result.mode!;
+      await _camera.attachPreviewTexture(
+        textureId,
+        width: mode.width,
+        height: mode.height,
+      );
+      _mode = mode;
+      _ready = true;
+      _errorMessage = null;
+    } on UvcException catch (error) {
+      _errorMessage = _describeUvcError(error);
+      debugPrint('UVC init failed: $_errorMessage');
+      await _cleanupResources();
+    } on PlatformException catch (error) {
+      _errorMessage = 'Camera error: ${error.message ?? error.code}';
+      debugPrint('UVC init failed: $_errorMessage');
+      await _cleanupResources();
+    } catch (error) {
+      _errorMessage = 'Camera error: $error';
+      debugPrint('UVC init failed: $_errorMessage');
+      await _cleanupResources();
+    } finally {
+      _initializing = false;
+      if (!_disposed) {
+        _notifier.notify();
+      }
+    }
+  }
+
+  @override
+  Future<CameraCapture> capture() async {
+    if (!_ready || _textureId == null || !_camera.isPreviewing) {
+      throw StateError('Camera is not ready');
+    }
+
+    final picture = _camera.takePicture(quality: 90);
+    if (picture == null) {
+      throw StateError('Failed to capture photo');
+    }
+
+    return CameraCapture(
+      photo: CapturedPhoto(bytes: picture.jpegBytes, mimeType: 'image/jpeg'),
+      gray: _decodeGray(picture.jpegBytes),
+      capturedAt: DateTime.now(),
+    );
+  }
+
+  GrayImage _decodeGray(Uint8List bytes) {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) {
+      throw const FormatException('Failed to decode camera photo');
+    }
+    final resized = decoded.width > config.cameraWidth
+        ? img.copyResize(decoded, width: config.cameraWidth)
+        : decoded;
+    final grayImage = img.grayscale(resized);
+    final raw = grayImage.getBytes();
+    final width = grayImage.width;
+    final height = grayImage.height;
+    final pixels = Uint8List(width * height);
+    if (raw.length == pixels.length) {
+      pixels.setAll(0, raw);
+    } else {
+      final stride = raw.length ~/ pixels.length;
+      for (var index = 0; index < pixels.length; index++) {
+        pixels[index] = raw[index * stride];
+      }
+    }
+    return GrayImage(width: width, height: height, pixels: pixels);
+  }
+
+  @override
+  CameraLiveFrame? latestFrame() {
+    if (!_ready || _textureId == null || !_camera.isPreviewing) {
+      return null;
+    }
+    final frame = _camera.copyLatestFrame();
+    if (frame == null) {
+      return null;
+    }
+    return CameraLiveFrame(
+      width: frame.width,
+      height: frame.height,
+      rgbaBytes: frame.rgbaBytes,
+      capturedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Widget buildPreview({BoxFit fit = BoxFit.cover}) {
+    final textureId = _textureId;
+    if (!_ready || textureId == null) {
+      return const SizedBox.shrink();
+    }
+    return Texture(textureId: textureId);
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
+    _ready = false;
+    await _cleanupResources();
+    try {
+      await _camera.dispose();
+    } catch (_) {
+      // Sesi native mungkin sudah dilepas.
+    }
+    _notifier.dispose();
+  }
+
+  Future<void> _cleanupResources() async {
+    _ready = false;
+    final textureId = _textureId;
+    _textureId = null;
+    _mode = null;
+
+    try {
+      await _camera.stopPreview();
+    } catch (_) {
+      // Kamera mungkin belum pernah mulai; lanjutkan cleanup.
+    }
+    if (textureId != null) {
+      try {
+        await _camera.disposePreviewTexture(textureId);
+      } catch (_) {
+        // Texture mungkin sudah dilepas.
+      }
+    }
+    try {
+      await _camera.closeUsbDevice();
+    } catch (_) {
+      // Device mungkin sudah tertutup.
+    }
+  }
+
+  String _describeUvcError(UvcException error) {
+    switch (error.code) {
+      case UvcErrorCode.access:
+        return 'Akses kamera USB ditolak. Periksa izin udev untuk kamera.';
+      case UvcErrorCode.noDevice:
+        return 'Kamera USB tidak ditemukan atau sudah dicabut.';
+      case UvcErrorCode.busy:
+        return 'Kamera sedang dipakai aplikasi lain.';
+      case UvcErrorCode.timeout:
+        return 'Kamera tidak merespons.';
+      default:
+        final detail = error.message.isEmpty ? error.code.name : error.message;
+        return 'Camera error: $detail';
+    }
+  }
+
+  UvcCameraMode? get activeMode => _mode;
+}
+
+class _CameraNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
+}

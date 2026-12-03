@@ -98,13 +98,16 @@ class KioskCubit extends Cubit<KioskState> {
       if (error.kind == CrmErrorKind.cancelled) {
         return;
       }
+      if (error.kind == CrmErrorKind.visitorRejected && error.visitor != null) {
+        _machine.handle(KioskEvent.verifyDenied);
+        _scheduleAutoReturn();
+        _emit(state.copyWith(phase: _machine.phase, visitor: error.visitor));
+        return;
+      }
       _machine.handle(KioskEvent.verifyFailed);
       _scheduleAutoReturn();
       _emit(
-        state.copyWith(
-          phase: _machine.phase,
-          errorMessage: _messageFor(error),
-        ),
+        state.copyWith(phase: _machine.phase, errorMessage: _messageFor(error)),
       );
     } catch (error) {
       _machine.handle(KioskEvent.verifyFailed);
@@ -135,12 +138,18 @@ class KioskCubit extends Cubit<KioskState> {
     }
   }
 
-  Future<void> requestCheckout() async {
-    if (!_machine.handle(KioskEvent.checkoutRequested)) {
-      return;
+  void requestCheckout() {
+    if (_machine.handle(KioskEvent.checkoutRequested)) {
+      gate.clear();
+      _emit(
+        state.copyWith(
+          phase: _machine.phase,
+          gateResult: null,
+          awaitingOverride: false,
+          pendingPhotoBase64: null,
+        ),
+      );
     }
-    _emit(state.copyWith(phase: _machine.phase));
-    await _submitCheckout();
   }
 
   Future<void> submitCapture({
@@ -149,22 +158,16 @@ class KioskCubit extends Cubit<KioskState> {
     DateTime? capturedAt,
     double sharpness = 0,
   }) async {
+    final isCheckout = _machine.phase == KioskPhase.checkoutCapturing;
     if (!_machine.handle(KioskEvent.captureCompleted)) {
       return;
     }
     _emit(
-      state.copyWith(
-        phase: _machine.phase,
-        pendingPhotoBase64: photoBase64,
-      ),
+      state.copyWith(phase: _machine.phase, pendingPhotoBase64: photoBase64),
     );
 
     final result = policy.evaluate(observation);
-    gate.add(
-      result,
-      at: capturedAt ?? timeSync.now(),
-      sharpness: sharpness,
-    );
+    gate.add(result, at: capturedAt ?? timeSync.now(), sharpness: sharpness);
     final decision = gate.decision ?? result;
 
     if (config.shadowMode) {
@@ -175,20 +178,24 @@ class KioskCubit extends Cubit<KioskState> {
         wouldBlock: decision.isBlocking,
       );
       _machine.handle(KioskEvent.validationPassed);
-      _emit(
-        state.copyWith(phase: _machine.phase, gateResult: decision),
-      );
-      await _submitCheckin(photoBase64);
+      _emit(state.copyWith(phase: _machine.phase, gateResult: decision));
+      if (isCheckout) {
+        await _submitCheckout(photoBase64);
+      } else {
+        await _submitCheckin(photoBase64);
+      }
       return;
     }
 
     switch (decision.decision) {
       case GateDecision.pass:
         _machine.handle(KioskEvent.validationPassed);
-        _emit(
-          state.copyWith(phase: _machine.phase, gateResult: decision),
-        );
-        await _submitCheckin(photoBase64);
+        _emit(state.copyWith(phase: _machine.phase, gateResult: decision));
+        if (isCheckout) {
+          await _submitCheckout(photoBase64);
+        } else {
+          await _submitCheckin(photoBase64);
+        }
       case GateDecision.warn:
         _machine.handle(KioskEvent.validationWarned);
         _emit(
@@ -214,12 +221,17 @@ class KioskCubit extends Cubit<KioskState> {
     if (!state.awaitingOverride) {
       return;
     }
+    final isCheckout = phase == KioskPhase.checkoutValidating;
     if (!_machine.handle(KioskEvent.overrideRequested)) {
       return;
     }
     final photo = photoBase64 ?? state.pendingPhotoBase64;
     if (photo == null) {
-      _failSubmission('Foto check-in tidak tersedia');
+      _failSubmission(
+        isCheckout
+            ? 'Foto check-out tidak tersedia'
+            : 'Foto check-in tidak tersedia',
+      );
       return;
     }
     final result = state.gateResult;
@@ -232,17 +244,17 @@ class KioskCubit extends Cubit<KioskState> {
         overridden: true,
       );
     }
-    _emit(
-      state.copyWith(
-        phase: _machine.phase,
-        awaitingOverride: false,
-      ),
-    );
-    await _submitCheckin(photo);
+    _emit(state.copyWith(phase: _machine.phase, awaitingOverride: false));
+    if (isCheckout) {
+      await _submitCheckout(photo);
+    } else {
+      await _submitCheckin(photo);
+    }
   }
 
   void retryCapture() {
-    if (phase != KioskPhase.validating) {
+    if (phase != KioskPhase.validating &&
+        phase != KioskPhase.checkoutValidating) {
       return;
     }
     gate.clear();
@@ -263,9 +275,7 @@ class KioskCubit extends Cubit<KioskState> {
     }
     _machine.handle(KioskEvent.captureFailed);
     _scheduleAutoReturn();
-    _emit(
-      state.copyWith(phase: _machine.phase, errorMessage: message),
-    );
+    _emit(state.copyWith(phase: _machine.phase, errorMessage: message));
   }
 
   Future<void> _submitCheckin(String photoBase64) async {
@@ -284,7 +294,7 @@ class KioskCubit extends Cubit<KioskState> {
     await _submit(update, KioskAction.checkin);
   }
 
-  Future<void> _submitCheckout() async {
+  Future<void> _submitCheckout(String photoBase64) async {
     final detail = state.visitor;
     if (detail == null) {
       _failSubmission('Visitor data is not available');
@@ -293,7 +303,7 @@ class KioskCubit extends Cubit<KioskState> {
     final update = StatusUpdate(
       nomorVisit: detail.nomorVisit,
       status: 'out',
-      photoData: detail.photoData,
+      photoData: photoBase64,
       checkinAt: detail.checkinAt,
       checkoutAt: _formatter.toUtcIso8601(timeSync.now()),
     );
@@ -305,9 +315,7 @@ class KioskCubit extends Cubit<KioskState> {
       await crmClient.updateStatus(update);
       _machine.handle(KioskEvent.submitSucceeded);
       _scheduleAutoReturn();
-      _emit(
-        state.copyWith(phase: _machine.phase, lastAction: action),
-      );
+      _emit(state.copyWith(phase: _machine.phase, lastAction: action));
     } on CrmException catch (error) {
       _machine.handle(KioskEvent.submitFailed);
       _scheduleAutoReturn();
@@ -334,9 +342,7 @@ class KioskCubit extends Cubit<KioskState> {
   void _failSubmission(String message) {
     _machine.handle(KioskEvent.submitFailed);
     _scheduleAutoReturn();
-    _emit(
-      state.copyWith(phase: _machine.phase, errorMessage: message),
-    );
+    _emit(state.copyWith(phase: _machine.phase, errorMessage: message));
   }
 
   void _scheduleAutoReturn() {
@@ -367,15 +373,28 @@ class KioskCubit extends Cubit<KioskState> {
       case CrmErrorKind.connection:
         return 'Failed Connect to Server [1001] !';
       case CrmErrorKind.http:
-        return error.statusCode == 404
-            ? 'Data Not Found !'
-            : 'Failed to Get Data From Server [1002] !';
+        final status = error.statusCode;
+        if (status == 400) {
+          return 'Permintaan ditolak server [1004] !';
+        }
+        if (status == 404 || status == 410) {
+          return 'Data Not Found !';
+        }
+        return 'Failed to Get Data From Server [1002] !';
       case CrmErrorKind.invalidResponse:
         return 'Failed to Get Data From Server [1003] !';
       case CrmErrorKind.missingCredentials:
         return 'Invalid Configuration !';
       case CrmErrorKind.cancelled:
         return 'Connection Cancelled !';
+      case CrmErrorKind.visitorRejected:
+        return 'Permintaan ditolak server [1004] !';
+      case CrmErrorKind.visitorNotFound:
+        return 'Kode visitor tidak ditemukan.';
+      case CrmErrorKind.notAuthenticated:
+        return 'Autentikasi perangkat gagal. Hubungi administrator.';
+      case CrmErrorKind.restrictedAreaActive:
+        return 'Checkout blocked: visitor still has an active restricted area. Check out the restricted area or contact the security officer.';
     }
   }
 

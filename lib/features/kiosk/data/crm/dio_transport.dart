@@ -7,13 +7,14 @@ import 'http_transport.dart';
 
 class DioTransport implements HttpTransport {
   DioTransport({required Duration connectTimeout, Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: connectTimeout,
-                validateStatus: (_) => true,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: connectTimeout,
+              validateStatus: (_) => true,
+            ),
+          );
 
   final Dio _dio;
 
@@ -59,9 +60,11 @@ class DioTransport implements HttpTransport {
         () => _dio.putUri<dynamic>(
           url,
           data: body,
-          options: _options(timeout, headers, basicAuth).copyWith(
-            contentType: Headers.formUrlEncodedContentType,
-          ),
+          options: _options(
+            timeout,
+            headers,
+            basicAuth,
+          ).copyWith(contentType: Headers.formUrlEncodedContentType),
           cancelToken: dioToken,
         ),
         dioToken,
@@ -76,7 +79,11 @@ class DioTransport implements HttpTransport {
     Map<String, String>? headers,
     String? basicAuth,
   ) {
-    final merged = <String, String>{...?headers};
+    final merged = <String, String>{
+      'Accept': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      ...?headers,
+    };
     if (basicAuth != null) {
       merged['Authorization'] = 'Basic ${base64Encode(utf8.encode(basicAuth))}';
     }
@@ -104,8 +111,7 @@ class DioTransport implements HttpTransport {
         ),
       );
     } on DioException catch (error) {
-      if (cancelToken.isCancelled ||
-          error.type == DioExceptionType.cancel) {
+      if (cancelToken.isCancelled || error.type == DioExceptionType.cancel) {
         throw TransportCancelledException('Permintaan dibatalkan');
       }
       switch (error.type) {

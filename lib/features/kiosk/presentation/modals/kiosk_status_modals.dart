@@ -10,11 +10,7 @@ import '../../domain/visitor.dart';
 
 /// Modal loading untuk fase verifikasi dan submit.
 class LoadingModal extends StatelessWidget {
-  const LoadingModal({
-    super.key,
-    required this.title,
-    required this.message,
-  });
+  const LoadingModal({super.key, required this.title, required this.message});
 
   final String title;
   final String message;
@@ -113,12 +109,7 @@ class LoadingModal extends StatelessWidget {
 
 /// Modal sukses check-in/check-out.
 class SuccessModal extends StatelessWidget {
-  const SuccessModal({
-    super.key,
-    this.visitor,
-    this.action,
-    this.timeLabel,
-  });
+  const SuccessModal({super.key, this.visitor, this.action, this.timeLabel});
 
   final VisitorDetail? visitor;
   final KioskAction? action;
@@ -248,6 +239,9 @@ class DeniedModal extends StatelessWidget {
         return 'Status OUT recorded. Please contact the visitor security officer at the front desk.';
       case VisitStatus.waiting:
       case VisitStatus.checkedIn:
+        if (!current.levelOneValidation) {
+          return 'Level one validation has not been completed. Please contact the visitor security officer.';
+        }
         return 'Your visit has not been validated. Please contact the visitor security officer.';
       case VisitStatus.unknown:
         return 'Your visit status is not recognised. Please contact the visitor security officer.';
@@ -329,6 +323,29 @@ class ErrorModal extends StatelessWidget {
       message.toLowerCase().contains('configuration') ||
       message.toLowerCase().contains('konfigurasi');
 
+  bool get _notFound {
+    final lower = message.toLowerCase();
+    return lower.contains('tidak ditemukan') || lower.contains('not found');
+  }
+
+  bool get _restrictedArea {
+    final lower = message.toLowerCase();
+    return lower.contains('restricted area') ||
+        lower.contains('err_restricted');
+  }
+
+  bool get _authentication {
+    final lower = message.toLowerCase();
+    return lower.contains('autentikasi') || lower.contains('authentication');
+  }
+
+  bool get _rejected {
+    final lower = message.toLowerCase();
+    return lower.contains('ditolak') ||
+        lower.contains('rejected') ||
+        lower.contains('1004');
+  }
+
   bool get _network {
     final lower = message.toLowerCase();
     return lower.contains('connect') ||
@@ -343,6 +360,18 @@ class ErrorModal extends StatelessWidget {
     if (_configuration) {
       return 'Configuration problem';
     }
+    if (_authentication) {
+      return 'Authentication problem';
+    }
+    if (_restrictedArea) {
+      return 'Checkout blocked';
+    }
+    if (_notFound) {
+      return 'Visitor not found';
+    }
+    if (_rejected) {
+      return 'Request rejected';
+    }
     if (_network) {
       return "We couldn't reach the server";
     }
@@ -352,6 +381,18 @@ class ErrorModal extends StatelessWidget {
   String get _code {
     if (_configuration) {
       return 'ERR_CONFIG';
+    }
+    if (_authentication) {
+      return 'ERR_AUTH';
+    }
+    if (_restrictedArea) {
+      return 'ERR_RESTRICTED';
+    }
+    if (_notFound) {
+      return 'ERR_NOT_FOUND';
+    }
+    if (_rejected) {
+      return 'ERR_REJECTED';
     }
     if (_network) {
       return 'ERR_NETWORK';
@@ -486,20 +527,20 @@ class _StatusIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final (surface, border, color) = switch (tone) {
       KioskStatusTone.success => (
-          KioskPalette.successSurface,
-          KioskPalette.successBorder,
-          KioskPalette.success,
-        ),
+        KioskPalette.successSurface,
+        KioskPalette.successBorder,
+        KioskPalette.success,
+      ),
       KioskStatusTone.danger => (
-          KioskPalette.dangerSurface,
-          KioskPalette.dangerBorder,
-          KioskPalette.danger,
-        ),
+        KioskPalette.dangerSurface,
+        KioskPalette.dangerBorder,
+        KioskPalette.danger,
+      ),
       KioskStatusTone.amber => (
-          const Color(0xFF2A1F10),
-          const Color(0xFF4A3A1E),
-          KioskPalette.amber,
-        ),
+        const Color(0xFF2A1F10),
+        const Color(0xFF4A3A1E),
+        KioskPalette.amber,
+      ),
     };
 
     return Container(
@@ -510,7 +551,9 @@ class _StatusIcon extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: border, width: 1.5),
       ),
-      child: CustomPaint(painter: _StatusIconPainter(kind: kind, color: color)),
+      child: CustomPaint(
+        painter: _StatusIconPainter(kind: kind, color: color),
+      ),
     );
   }
 }

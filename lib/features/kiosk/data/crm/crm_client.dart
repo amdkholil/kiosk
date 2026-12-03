@@ -8,6 +8,10 @@ enum CrmErrorKind {
   http,
   invalidResponse,
   cancelled,
+  visitorRejected,
+  visitorNotFound,
+  notAuthenticated,
+  restrictedAreaActive,
 }
 
 class CrmException implements Exception {
@@ -15,11 +19,15 @@ class CrmException implements Exception {
     required this.kind,
     required this.message,
     this.statusCode,
+    this.visitor,
+    this.serverStatus,
   });
 
   final CrmErrorKind kind;
   final String message;
   final int? statusCode;
+  final VisitorDetail? visitor;
+  final String? serverStatus;
 
   @override
   String toString() => 'CrmException(${kind.name}): $message';

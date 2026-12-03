@@ -36,14 +36,15 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
 
     final inputSize = runner.inputSize;
     final raw = await runner.run(_preprocess(image, inputSize));
-    final faces = BlazeFacePostProcessor(
-      scoreThreshold: scoreThreshold,
-      iouThreshold: iouThreshold,
-    ).decode(
-      regressors: raw.regressors,
-      classificators: raw.classificators,
-      inputSize: inputSize,
-    );
+    final faces =
+        BlazeFacePostProcessor(
+          scoreThreshold: scoreThreshold,
+          iouThreshold: iouThreshold,
+        ).decode(
+          regressors: raw.regressors,
+          classificators: raw.classificators,
+          inputSize: inputSize,
+        );
 
     if (faces.isEmpty) {
       return const FaceObservation(faceDetected: false);
@@ -56,6 +57,7 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
       faceDetected: true,
       detectionConfidence: face.score,
       faceSizeRatio: face.box.width * face.box.height,
+      box: face.box,
       leftEye: leftEye,
       rightEye: rightEye,
       nose: face.keypoints[2],
@@ -73,11 +75,15 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
   Float32List _preprocess(GrayImage image, int size) {
     final input = Float32List(size * size * 3);
     for (var y = 0; y < size; y++) {
-      final sourceY =
-          (y * image.height / size).floor().clamp(0, image.height - 1);
+      final sourceY = (y * image.height / size).floor().clamp(
+        0,
+        image.height - 1,
+      );
       for (var x = 0; x < size; x++) {
-        final sourceX =
-            (x * image.width / size).floor().clamp(0, image.width - 1);
+        final sourceX = (x * image.width / size).floor().clamp(
+          0,
+          image.width - 1,
+        );
         final value = image.pixelAt(sourceX, sourceY) / 127.5 - 1.0;
         final offset = (y * size + x) * 3;
         input[offset] = value;

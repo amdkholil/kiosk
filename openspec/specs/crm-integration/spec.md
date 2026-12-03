@@ -132,3 +132,46 @@ Kiosk SHALL menormalkan status `waiting`, `in`, dan `out` tanpa membedakan huruf
 
 - **WHEN** CRM mengembalikan status `pending`
 - **THEN** kiosk membacanya sebagai status tidak dikenal dan menolak akses
+
+### Requirement: Header JSON pada permintaan CRM
+
+Setiap permintaan HTTP ke CRM SHALL mengirim `Accept: application/json` dan `X-Requested-With: XMLHttpRequest`; default diterapkan lapisan transport dan MUST dapat ditimpa pemanggil. PUT status tetap memakai `application/x-www-form-urlencoded`.
+
+#### Scenario: GET detail pengunjung
+
+- **WHEN** kiosk meminta detail pengunjung ke CRM
+- **THEN** permintaan membawa `Accept: application/json` dan `X-Requested-With: XMLHttpRequest`
+
+#### Scenario: PUT status
+
+- **WHEN** kiosk mengirim status check-in atau check-out
+- **THEN** permintaan membawa kedua header tersebut dan body tetap form-urlencoded
+
+#### Scenario: GET diulang
+
+- **WHEN** GET detail gagal karena transport lalu dicoba ulang
+- **THEN** setiap percobaan membawa kedua header tersebut
+
+#### Scenario: Pemanggil menimpa Accept
+
+- **WHEN** pemanggil memberikan header `Accept` sendiri
+- **THEN** nilai dari pemanggil yang dikirim, bukan default transport
+
+### Requirement: Checkout ditolak karena restricted area aktif
+
+Saat CRM menolak pengiriman status checkout dengan HTTP 409 dan body JSON berisi `code` `active_restricted_area`, kiosk SHALL menampilkan pesan bahwa checkout diblokir karena visitor masih berada di restricted area, dan SHALL menyarankan checkout area terbatas atau menghubungi petugas.
+
+#### Scenario: Checkout diblokir restricted area
+
+- **WHEN** CRM mengembalikan HTTP 409 dengan `code` `active_restricted_area` saat checkout
+- **THEN** kiosk menampilkan `Checkout blocked` dengan pesan `Visitor still has an active restricted area. Please check out the restricted area or contact the security officer.`
+
+#### Scenario: 409 dengan kode lain
+
+- **WHEN** CRM mengembalikan HTTP 409 tanpa kode `active_restricted_area`
+- **THEN** kiosk memakai pemetaan error HTTP generik
+
+#### Scenario: Body 409 bukan JSON
+
+- **WHEN** CRM mengembalikan HTTP 409 dengan body yang bukan objek JSON
+- **THEN** kiosk tetap menampilkan pemetaan error HTTP generik dan tidak crash

@@ -57,15 +57,17 @@ class FaceVisibilityPolicy {
       FaceCriterion.lowerFace: _evaluateLowerFace(observation),
     };
 
-    final hasFailure =
-        criteria.values.any((item) => item.state == CriterionState.fail);
-    final hasWarning =
-        criteria.values.any((item) => item.state == CriterionState.warn);
+    final hasFailure = criteria.values.any(
+      (item) => item.state == CriterionState.fail,
+    );
+    final hasWarning = criteria.values.any(
+      (item) => item.state == CriterionState.warn,
+    );
     final decision = hasFailure
         ? GateDecision.fail
         : hasWarning
-            ? GateDecision.warn
-            : GateDecision.pass;
+        ? GateDecision.warn
+        : GateDecision.pass;
 
     final feedback = criteria.values
         .where((item) => item.state != CriterionState.pass)
@@ -83,7 +85,8 @@ class FaceVisibilityPolicy {
     final minConfidence = thresholds.minDetectionConfidence;
     final minSize = thresholds.minFaceSizeRatio;
     final warnFactor = thresholds.uncertainBand;
-    const message = 'Face not clearly detected. '
+    const message =
+        'Face not clearly detected. '
         'Position your face in front of the camera.';
 
     if (!observation.faceDetected ||
@@ -120,7 +123,8 @@ class FaceVisibilityPolicy {
     final right = observation.rightEyeContrast ?? 0;
     final hasLandmarks =
         observation.leftEye != null && observation.rightEye != null;
-    const message = 'Make sure both eyes are visible. '
+    const message =
+        'Make sure both eyes are visible. '
         'Remove eye covering or dark glasses.';
 
     if (!hasLandmarks || left < warnBand || right < warnBand) {
@@ -158,7 +162,8 @@ class FaceVisibilityPolicy {
         criterion: FaceCriterion.lowerFace,
         state: CriterionState.warn,
         score: 0.5,
-        message: 'Mask check is not available. '
+        message:
+            'Mask check is not available. '
             'Officer may continue.',
       );
     }

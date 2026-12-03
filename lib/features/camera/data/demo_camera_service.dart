@@ -15,6 +15,9 @@ class DemoCameraService implements CameraService {
   bool get isReady => true;
 
   @override
+  bool get previewMirrored => false;
+
+  @override
   String? get errorMessage => null;
 
   @override
@@ -24,6 +27,9 @@ class DemoCameraService implements CameraService {
   Future<void> dispose() async {
     _notifier.dispose();
   }
+
+  @override
+  CameraLiveFrame? latestFrame() => null;
 
   @override
   Widget buildPreview({BoxFit fit = BoxFit.cover}) {
@@ -109,8 +115,11 @@ class _DemoCameraPreview extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.face_retouching_natural,
-                size: 96, color: Colors.cyanAccent),
+            Icon(
+              Icons.face_retouching_natural,
+              size: 96,
+              color: Colors.cyanAccent,
+            ),
             SizedBox(height: 12),
             Text(
               'Demo Camera (Linux)',

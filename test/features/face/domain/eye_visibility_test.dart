@@ -48,11 +48,7 @@ void main() {
         rightEye: NormalizedPoint(0.6, 0.4),
       );
 
-      final metrics = heuristic.evaluate(
-        observation,
-        image,
-        minContrast: 0.15,
-      );
+      final metrics = heuristic.evaluate(observation, image, minContrast: 0.15);
 
       expect(metrics.leftVisible, isTrue);
       expect(metrics.rightVisible, isTrue);
@@ -63,11 +59,7 @@ void main() {
       final image = patternedImage();
       const observation = FaceObservation(faceDetected: true);
 
-      final metrics = heuristic.evaluate(
-        observation,
-        image,
-        minContrast: 0.15,
-      );
+      final metrics = heuristic.evaluate(observation, image, minContrast: 0.15);
 
       expect(metrics.leftVisible, isFalse);
       expect(metrics.rightVisible, isFalse);

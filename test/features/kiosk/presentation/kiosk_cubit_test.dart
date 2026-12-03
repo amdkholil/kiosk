@@ -28,29 +28,29 @@ AppConfig config({bool shadowMode = false}) {
 }
 
 VisitorDetail waitingVisitor() => VisitorDetail.fromJson(<String, dynamic>{
-      'nomorvisit': 'V-1',
-      'status': 'waiting',
-      'levelone_validation': true,
-      'company': 'DTP',
-      'name': 'Budi',
-      'visitfordescription': 'Meeting',
-    });
+  'nomorvisit': 'V-1',
+  'status': 'waiting',
+  'levelone_validation': true,
+  'company': 'DTP',
+  'name': 'Budi',
+  'visitfordescription': 'Meeting',
+});
 
 VisitorDetail checkedInVisitor() => VisitorDetail.fromJson(<String, dynamic>{
-      'nomorvisit': 'V-1',
-      'status': 'in',
-      'levelone_validation': true,
-      'company': 'DTP',
-      'name': 'Budi',
-      'photo_data': 'old-photo',
-      'checkin_at': '2026-01-01T09:00:00.000Z',
-    });
+  'nomorvisit': 'V-1',
+  'status': 'in',
+  'levelone_validation': true,
+  'company': 'DTP',
+  'name': 'Budi',
+  'photo_data': 'old-photo',
+  'checkin_at': '2026-01-01T09:00:00.000Z',
+});
 
 VisitorDetail checkedOutVisitor() => VisitorDetail.fromJson(<String, dynamic>{
-      'nomorvisit': 'V-1',
-      'status': 'out',
-      'levelone_validation': true,
-    });
+  'nomorvisit': 'V-1',
+  'status': 'out',
+  'levelone_validation': true,
+});
 
 class FakeCrm implements CrmClient {
   FakeCrm({required this.detail, this.getError, this.putError});
@@ -126,26 +126,26 @@ class Harness {
 }
 
 FaceObservation passObservation() => const FaceObservation(
-      faceDetected: true,
-      detectionConfidence: 0.9,
-      faceSizeRatio: 0.2,
-      leftEye: NormalizedPoint(0.35, 0.4),
-      rightEye: NormalizedPoint(0.6, 0.4),
-      leftEyeContrast: 0.5,
-      rightEyeContrast: 0.5,
-      lowerFaceVisibility: 0.9,
-    );
+  faceDetected: true,
+  detectionConfidence: 0.9,
+  faceSizeRatio: 0.2,
+  leftEye: NormalizedPoint(0.35, 0.4),
+  rightEye: NormalizedPoint(0.6, 0.4),
+  leftEyeContrast: 0.5,
+  rightEyeContrast: 0.5,
+  lowerFaceVisibility: 0.9,
+);
 
 FaceObservation warnObservation() => const FaceObservation(
-      faceDetected: true,
-      detectionConfidence: 0.9,
-      faceSizeRatio: 0.2,
-      leftEye: NormalizedPoint(0.35, 0.4),
-      rightEye: NormalizedPoint(0.6, 0.4),
-      leftEyeContrast: 0.1,
-      rightEyeContrast: 0.1,
-      lowerFaceVisibility: 0.9,
-    );
+  faceDetected: true,
+  detectionConfidence: 0.9,
+  faceSizeRatio: 0.2,
+  leftEye: NormalizedPoint(0.35, 0.4),
+  rightEye: NormalizedPoint(0.6, 0.4),
+  leftEyeContrast: 0.1,
+  rightEyeContrast: 0.1,
+  lowerFaceVisibility: 0.9,
+);
 
 void main() {
   late Harness harness;
@@ -178,13 +178,101 @@ void main() {
   );
 
   blocTest<KioskCubit, KioskState>(
-    'kegagalan verifikasi menghasilkan error',
+    'rejection visitor out menampilkan denied dengan data visitor',
+    build: () => (harness = Harness(
+      detail: checkedOutVisitor(),
+      getError: CrmException(
+        kind: CrmErrorKind.visitorRejected,
+        message: 'Your status is out',
+        statusCode: 400,
+        visitor: checkedOutVisitor(),
+        serverStatus: 'Your status is out',
+      ),
+    )).cubit,
+    act: (cubit) => cubit.scan('V-1'),
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.denied);
+      expect(cubit.visitor?.status, VisitStatus.checkedOut);
+      expect(cubit.errorMessage, isNull);
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'rejection visitor belum divalidasi menampilkan denied',
     build: () => (harness = Harness(
       detail: waitingVisitor(),
       getError: CrmException(
-        kind: CrmErrorKind.connection,
-        message: 'down',
+        kind: CrmErrorKind.visitorRejected,
+        message: 'Not Validation',
+        statusCode: 400,
+        visitor: waitingVisitor(),
+        serverStatus: 'Not Validation',
       ),
+    )).cubit,
+    act: (cubit) => cubit.scan('V-1'),
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.denied);
+      expect(cubit.visitor?.status, VisitStatus.waiting);
+      expect(cubit.errorMessage, isNull);
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'kode visitor tidak ditemukan menghasilkan error spesifik',
+    build: () => (harness = Harness(
+      detail: waitingVisitor(),
+      getError: CrmException(
+        kind: CrmErrorKind.visitorNotFound,
+        message: 'Kode visitor tidak ditemukan',
+        statusCode: 400,
+      ),
+    )).cubit,
+    act: (cubit) => cubit.scan('V-1'),
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.error);
+      expect(cubit.errorMessage, contains('tidak ditemukan'));
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'autentikasi gagal menghasilkan error spesifik',
+    build: () => (harness = Harness(
+      detail: waitingVisitor(),
+      getError: CrmException(
+        kind: CrmErrorKind.notAuthenticated,
+        message: 'Autentikasi perangkat gagal',
+        statusCode: 400,
+      ),
+    )).cubit,
+    act: (cubit) => cubit.scan('V-1'),
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.error);
+      expect(cubit.errorMessage, contains('Autentikasi'));
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'HTTP 400 generik memakai pesan 1004',
+    build: () => (harness = Harness(
+      detail: waitingVisitor(),
+      getError: CrmException(
+        kind: CrmErrorKind.http,
+        message: 'rejected',
+        statusCode: 400,
+      ),
+    )).cubit,
+    act: (cubit) => cubit.scan('V-1'),
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.error);
+      expect(cubit.errorMessage, 'Permintaan ditolak server [1004] !');
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'kegagalan verifikasi menghasilkan error',
+    build: () => (harness = Harness(
+      detail: waitingVisitor(),
+      getError: CrmException(kind: CrmErrorKind.connection, message: 'down'),
     )).cubit,
     act: (cubit) => cubit.scan('V-1'),
     verify: (cubit) {
@@ -261,17 +349,23 @@ void main() {
   );
 
   blocTest<KioskCubit, KioskState>(
-    'check-out mengirim status out dan mempertahankan foto lama',
+    'check-out memicu capture dan mengirim foto baru',
     build: () => (harness = Harness(detail: checkedInVisitor())).cubit,
     act: (cubit) async {
       await cubit.scan('V-1');
-      await cubit.requestCheckout();
+      cubit.requestCheckout();
+      expect(cubit.phase, KioskPhase.checkoutCapturing);
+      expect(harness.crm.putCalls, 0);
+      await cubit.submitCapture(
+        observation: passObservation(),
+        photoBase64: 'new-photo',
+      );
     },
     verify: (cubit) {
       expect(cubit.phase, KioskPhase.success);
       final update = harness.crm.updates.single;
       expect(update.status, 'out');
-      expect(update.photoData, 'old-photo');
+      expect(update.photoData, 'new-photo');
       expect(update.checkinAt, '2026-01-01T09:00:00.000Z');
       expect(update.checkoutAt, endsWith('Z'));
       expect(cubit.lastAction, KioskAction.checkout);
@@ -279,8 +373,73 @@ void main() {
   );
 
   blocTest<KioskCubit, KioskState>(
+    'check-out ditolak restricted area menampilkan pesan khusus',
+    build: () => (harness = Harness(
+      detail: checkedInVisitor(),
+      putError: CrmException(
+        kind: CrmErrorKind.restrictedAreaActive,
+        message: 'Visitor still has active restricted area.',
+        statusCode: 409,
+      ),
+    )).cubit,
+    act: (cubit) async {
+      await cubit.scan('V-1');
+      cubit.requestCheckout();
+      await cubit.submitCapture(
+        observation: passObservation(),
+        photoBase64: 'new-photo',
+      );
+    },
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.error);
+      expect(cubit.errorMessage, contains('restricted area'));
+      expect(cubit.lastAction, KioskAction.checkout);
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'gate check-out gagal kembali ke checkoutReady tanpa mengirim status',
+    build: () => (harness = Harness(detail: checkedInVisitor())).cubit,
+    act: (cubit) async {
+      await cubit.scan('V-1');
+      cubit.requestCheckout();
+      await cubit.submitCapture(
+        observation: const FaceObservation(faceDetected: false),
+        photoBase64: 'new-photo',
+      );
+    },
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.checkoutReady);
+      expect(harness.crm.putCalls, 0);
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'peringatan check-out dapat di-override dengan foto baru',
+    build: () => (harness = Harness(detail: checkedInVisitor())).cubit,
+    act: (cubit) async {
+      await cubit.scan('V-1');
+      cubit.requestCheckout();
+      await cubit.submitCapture(
+        observation: warnObservation(),
+        photoBase64: 'new-photo',
+      );
+      expect(cubit.phase, KioskPhase.checkoutValidating);
+      expect(cubit.awaitingOverride, isTrue);
+      expect(harness.crm.putCalls, 0);
+      await cubit.overrideAndSubmit();
+    },
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.success);
+      expect(harness.crm.updates.single.photoData, 'new-photo');
+      expect(harness.recorder.records.last.overridden, isTrue);
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
     'shadow mode mencatat keputusan tetapi tetap melanjutkan',
-    build: () => (harness = Harness(detail: waitingVisitor(), shadowMode: true)).cubit,
+    build: () =>
+        (harness = Harness(detail: waitingVisitor(), shadowMode: true)).cubit,
     act: (cubit) async {
       await cubit.scan('V-1');
       cubit.requestCheckin();
@@ -300,10 +459,7 @@ void main() {
     'kegagalan submit menghasilkan error',
     build: () => (harness = Harness(
       detail: waitingVisitor(),
-      putError: CrmException(
-        kind: CrmErrorKind.connection,
-        message: 'down',
-      ),
+      putError: CrmException(kind: CrmErrorKind.connection, message: 'down'),
     )).cubit,
     act: (cubit) async {
       await cubit.scan('V-1');
@@ -344,6 +500,45 @@ void main() {
       expect(cubit.phase, KioskPhase.idle);
       expect(cubit.visitor, isNull);
       expect(cubit.gateResult, isNull);
+    },
+  );
+  blocTest<KioskCubit, KioskState>(
+    'HTTP 404/410 menghasilkan Data Not Found, 401 tetap error generik',
+    build: () {
+      harness = Harness(detail: waitingVisitor());
+      return harness.cubit;
+    },
+    act: (cubit) async {
+      harness.crm.getError = CrmException(
+        kind: CrmErrorKind.http,
+        message: 'not found',
+        statusCode: 404,
+      );
+      await cubit.scan('V-1');
+    },
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.error);
+      expect(cubit.errorMessage, 'Data Not Found !');
+    },
+  );
+
+  blocTest<KioskCubit, KioskState>(
+    'HTTP 401 tetap error generik',
+    build: () {
+      harness = Harness(detail: waitingVisitor());
+      return harness.cubit;
+    },
+    act: (cubit) async {
+      harness.crm.getError = CrmException(
+        kind: CrmErrorKind.http,
+        message: 'unauthorized',
+        statusCode: 401,
+      );
+      await cubit.scan('V-1');
+    },
+    verify: (cubit) {
+      expect(cubit.phase, KioskPhase.error);
+      expect(cubit.errorMessage, 'Failed to Get Data From Server [1002] !');
     },
   );
 }

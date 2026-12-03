@@ -44,8 +44,8 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `scanner_port` | tidak | - | Port scanner serial, mis. `COM7` |
 | `scanner_baud_rate` | tidak | `9600` | Baud rate scanner serial |
 | `idle_timeout_ms` | tidak | `7000` | Waktu kembali ke layar idle |
-| `camera_index` | tidak | `0` | Indeks kamera |
-| `camera_width` / `camera_height` | tidak | `640` / `480` | Resolusi kamera |
+| `camera_index` | tidak | `0` | Indeks kamera; Windows memakai urutan `availableCameras()`, Linux memakai urutan perangkat UVC |
+| `camera_width` / `camera_height` | tidak | `640` / `480` | Windows: preset resolusi; Linux: target pemilihan mode kamera |
 | `fullscreen` | tidak | `true` | Mode fullscreen |
 | `welcome_video_path` | tidak | `assets/video/intro.mp4` | Fallback satu video bila `welcome_media` tidak ada/kosong (deprecated) |
 | `welcome_media` | tidak | - | Array slide media sambutan, lihat bagian Media sambutan |
@@ -62,6 +62,29 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `max_get_retries` | tidak | `2` | Retry maksimum untuk `GET` (bukan `PUT`) |
 | `manual_entry_enabled` | tidak | `true` | Aktifkan penangkapan input manual/scanner HID di layar idle (input tersembunyi) |
 | `manual_entry_visible` | tidak | `false` | Tampilkan field input kode yang terlihat di layar idle untuk pengujian tanpa scanner; hanya berlaku jika `manual_entry_enabled=true` |
+
+## Kamera Linux
+
+Linux memakai kamera UVC asli secara default. Agar user kiosk dapat membuka
+device USB, pasang aturan udev yang dicetak oleh:
+
+```bash
+./tools/setup_uvc_linux.sh
+```
+
+`camera_index` mengikuti urutan perangkat UVC yang terdeteksi, bukan path
+`/dev/videoN`. Jika indeks melebihi jumlah perangkat, kiosk memakai perangkat
+terakhir. `camera_width` dan `camera_height` menjadi target mode; kiosk
+memprioritaskan MJPEG lalu mode terdekat yang berhasil mengalirkan frame.
+
+Library `blobs/libtensorflowlite_c-linux.so` ikut dibundel untuk deteksi
+wajah. Untuk memaksa kamera dan detektor demo tanpa hardware:
+
+```bash
+fvm flutter run -d linux \
+  --dart-define=KIOSK_DEMO=true \
+  --dart-define=KIOSK_CONFIG=config/kiosk_config.linux.json
+```
 
 ## Media sambutan
 

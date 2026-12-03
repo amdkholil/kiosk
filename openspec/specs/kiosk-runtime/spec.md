@@ -88,26 +88,31 @@ Semua layar SHALL memakai kanvas logis 768x1366 yang diskalakan dengan `contain`
 
 ### Requirement: Layar idle
 
-Layar idle SHALL menampilkan logo, video sambutan, teks `Please Scan your QRCODE`, gambar QR, dan gambar guide pada posisi kanvas yang ditetapkan.
+Layar idle SHALL menampilkan header logo AREA31, kartu video sambutan dengan overlay judul dan subjudul, penanda slide sesuai jumlah media, kartu ajakan scan QR dengan panah menuju area scan, langkah alur, petunjuk lokasi scanner fisik, dan footer bantuan pada kanvas 768x1366.
 
 #### Scenario: Idle ditampilkan
 
 - **WHEN** kiosk berada di fase idle
-- **THEN** layar menampilkan logo, video, ajakan scan, QR, dan guide
+- **THEN** layar menampilkan header logo, kartu video, kartu scan QR, langkah alur, petunjuk lokasi scanner, dan footer
+
+#### Scenario: Jumlah media berubah
+
+- **WHEN** konfigurasi memuat dua media sambutan
+- **THEN** kartu video menampilkan dua penanda slide dan memutar media secara berurutan
 
 ### Requirement: Layar verifikasi pengunjung
 
-Layar verifikasi SHALL menampilkan preview kamera, nama, perusahaan, status, deskripsi kunjungan, dan tombol Check In atau Check Out; tombol Check In berwarna biru dan tombol Check Out berwarna merah dengan radius 35.
+Layar verifikasi SHALL menampilkan header, preview kamera dengan panduan oval wajah, kartu detail pengunjung berisi nama, perusahaan, status, nomor kunjungan, tujuan, dan lokasi, serta satu tombol aksi utama berlabel `Check In` atau `Check Out` dengan gaya amber.
 
 #### Scenario: Check In tersedia
 
 - **WHEN** pengunjung berstatus `waiting` dan tervalidasi
-- **THEN** layar menampilkan data pengunjung dan tombol Check In biru dengan ikon
+- **THEN** layar menampilkan data pengunjung dan tombol utama `Check In` bergaya amber terisi
 
 #### Scenario: Check Out tersedia
 
 - **WHEN** pengunjung berstatus `in` dan tervalidasi
-- **THEN** layar menampilkan data pengunjung dan tombol Check Out merah dengan ikon
+- **THEN** layar menampilkan data pengunjung dan tombol utama `Check Out` bergaya outline amber
 
 ### Requirement: Overlay validasi
 
@@ -130,36 +135,51 @@ Validasi foto SHALL tampil sebagai overlay di frame verifikasi, bukan layar terp
 
 ### Requirement: Layar hasil
 
-Layar sukses SHALL menampilkan pesan sukses, preview kamera, nama, perusahaan, status, dan deskripsi; layar ditolak SHALL menampilkan teks berkedip setiap 500 ms dan ikon denied; layar error SHALL menampilkan pesan merah dan ikon no_wifi.
+Status sukses, ditolak, dan error SHALL tampil sebagai modal overlay di atas layar dasar yang diredupkan; modal sukses menampilkan nama dan waktu, modal ditolak menampilkan alasan dengan aksen merah tanpa teks berkedip, dan modal error menampilkan pesan kegagalan yang dapat ditindaklanjuti.
 
 #### Scenario: Check-in sukses
 
 - **WHEN** status `in` berhasil dikirim
-- **THEN** layar sukses menampilkan pesan check-in dan data pengunjung
+- **THEN** modal sukses tampil di atas layar verifikasi dengan nama pengunjung dan waktu check-in
 
 #### Scenario: Akses ditolak
 
 - **WHEN** pengunjung tidak berhak check-in atau check-out
-- **THEN** layar ditolak menampilkan teks berkedip dan ikon denied
+- **THEN** modal ditolak tampil dengan alasan penolakan dan arahan menghubungi petugas
 
 #### Scenario: Error koneksi
 
 - **WHEN** koneksi CRM gagal
-- **THEN** layar error menampilkan pesan merah dan ikon no_wifi
+- **THEN** modal error tampil dengan pesan kegagalan dan penyebab yang sesuai
 
 ### Requirement: Media sambutan dan audio prompt
 
-Video sambutan SHALL diputar berulang tanpa suara di layar idle dan dijeda di luar idle; audio prompt SHALL diputar untuk sukses check-in, sukses check-out, akses ditolak, error, dan percobaan ulang; kegagalan media MUST NOT menghentikan alur kiosk.
+Media sambutan SHALL diputar dari daftar `welcome_media` secara berurutan sesuai `duration_ms`, tanpa suara, berulang, dan dijeda di luar fase idle; sumber aset, file, dan HTTP SHALL didukung; kegagalan satu media MUST digantikan poster atau dilewati tanpa menghentikan alur kiosk, dan audio prompt tetap diputar untuk sukses, ditolak, error, dan percobaan ulang.
 
 #### Scenario: Kembali ke idle
 
 - **WHEN** kiosk kembali ke layar idle
-- **THEN** video sambutan diputar berulang tanpa suara
+- **THEN** pemutaran media sambutan dilanjutkan dari slide terakhir yang aktif
 
 #### Scenario: Meninggalkan idle
 
 - **WHEN** kiosk berpindah dari idle ke layar lain
-- **THEN** video sambutan dijeda
+- **THEN** media sambutan dijeda
+
+#### Scenario: Slide berikutnya
+
+- **WHEN** durasi slide aktif telah tercapai
+- **THEN** kiosk beralih ke slide berikutnya dan kembali ke slide pertama setelah slide terakhir
+
+#### Scenario: Media gagal dimuat
+
+- **WHEN** satu slide gagal dimuat atau diputar
+- **THEN** kiosk menampilkan poster slide tersebut, melanjutkan ke slide berikutnya setelah jeda singkat, dan tidak menghentikan alur kiosk
+
+#### Scenario: Semua media gagal
+
+- **WHEN** seluruh slide gagal dimuat
+- **THEN** layar idle menampilkan latar statis dan kiosk tetap menerima input scan
 
 #### Scenario: Sukses check-out
 
@@ -170,11 +190,6 @@ Video sambutan SHALL diputar berulang tanpa suara di layar idle dan dijeda di lu
 
 - **WHEN** pesan error berkaitan dengan model atau deteksi wajah
 - **THEN** kiosk memutar audio `noface.mp3`, selain itu audio `connection_failed.mp3`
-
-#### Scenario: Media gagal dimuat
-
-- **WHEN** video atau audio gagal diputar
-- **THEN** kiosk tetap melanjutkan alur tanpa menampilkan error media
 
 ### Requirement: Mode jendela
 
@@ -241,3 +256,22 @@ Build Linux SHALL menyertakan `assets/icon.png` di `data/flutter_assets/assets/i
 
 - **WHEN** `assets/icon.png` tidak dideklarasikan sebagai asset Flutter
 - **THEN** file tidak tersedia di bundle dan requirement ini tidak terpenuhi
+
+### Requirement: Capture otomatis saat check-out
+
+Setelah Check Out, kiosk SHALL mengambil tepat satu foto JPEG setelah sekitar 350 ms, mengonversinya ke grayscale, menjalankan deteksi wajah, lalu menyerahkan hasilnya ke validasi gate sebelum mengirim status ke CRM.
+
+#### Scenario: Capture checkout berhasil
+
+- **WHEN** fase capture checkout dimulai
+- **THEN** kiosk mengambil satu foto, mengonversinya ke grayscale, mendeteksi wajah, dan masuk ke validasi
+
+#### Scenario: Capture checkout tidak diulang otomatis
+
+- **WHEN** pengunjung tidak menekan Check Out lagi setelah capture pertama
+- **THEN** kiosk tidak mengambil foto tambahan
+
+#### Scenario: Capture checkout gagal
+
+- **WHEN** kamera atau detektor gagal saat capture checkout
+- **THEN** kiosk menampilkan layar error dan tidak mengirim status ke CRM

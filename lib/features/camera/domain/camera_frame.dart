@@ -9,6 +9,21 @@ class CameraFrame {
   final DateTime capturedAt;
 }
 
+/// Frame live terbaru dalam format RGBA (4 byte per piksel).
+class CameraLiveFrame {
+  const CameraLiveFrame({
+    required this.width,
+    required this.height,
+    required this.rgbaBytes,
+    required this.capturedAt,
+  });
+
+  final int width;
+  final int height;
+  final Uint8List rgbaBytes;
+  final DateTime capturedAt;
+}
+
 class CapturedPhoto {
   const CapturedPhoto({required this.bytes, required this.mimeType});
 

@@ -35,8 +35,6 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   dio: ^5.11.1
-  camera: ^0.11.2+1
-  camera_windows: ^0.2.6+4
   image: ^4.13.1
   tflite_flutter: ^0.12.1
   media_kit: ^1.2.6
@@ -45,6 +43,8 @@ dependencies:
   window_manager: ^0.5.2
   bloc: ^9.2.2
   flutter_bloc: ^9.1.2
+  logger: ^2.8.0
+  flutter_ffi_uvc: ^1.3.0
 
 dev_dependencies:
   flutter_test:
@@ -73,6 +73,7 @@ flutter:
     - assets/icon.png
     - assets/logo_header.png
     - assets/models/face_detection_short_range.tflite
+    - assets/models/face_mask.tflite
     - assets/images/
     - assets/video/
     - assets/audio/

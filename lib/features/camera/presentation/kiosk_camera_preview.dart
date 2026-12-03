@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import 'camera_preview.dart';
 
 class KioskCameraPreview extends StatelessWidget {
-  const KioskCameraPreview({
-    super.key,
-    this.preview,
-    this.ready = false,
-  });
+  const KioskCameraPreview({super.key, this.preview, this.ready = false});
 
   final Widget? preview;
   final bool ready;
@@ -23,11 +19,7 @@ class KioskCameraPreview extends StatelessWidget {
           height: 371,
           child: FittedBox(
             fit: BoxFit.cover,
-            child: SizedBox(
-              width: 707,
-              height: 401,
-              child: current,
-            ),
+            child: SizedBox(width: 707, height: 401, child: current),
           ),
         ),
       );

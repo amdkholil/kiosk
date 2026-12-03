@@ -1,7 +1,38 @@
 # Demo di Linux
 
-Linux memakai **kamera dan detektor wajah demo** agar alur bisa dicoba tanpa
-webcam/TFLite native. Windows tetap memakai kamera asli + TFLite.
+Linux memakai **kamera UVC asli + detektor wajah TFLite** bila kamera
+tersedia. Mode demo tetap bisa dipaksa dengan `KIOSK_DEMO=true` untuk menguji
+alur UI/CRM tanpa hardware. Windows tetap memakai kamera asli + TFLite.
+
+## Kamera Linux (UVC)
+
+`flutter_ffi_uvc` membuka kamera lewat node USB, sehingga user kiosk perlu
+izin baca-tulis. Tampilkan aturan udev untuk kamera yang terdeteksi:
+
+```bash
+./tools/setup_uvc_linux.sh
+```
+
+Skrip hanya mencetak perintah; jalankan sendiri perintah `sudo` yang
+ditampilkan, lalu cabut dan colok ulang kamera.
+
+- `camera_index` memilih kamera berdasarkan urutan enumerasi UVC, bukan
+  nomor `/dev/videoN`.
+- `camera_width` dan `camera_height` menjadi target pemilihan mode; mode
+  MJPEG diprioritaskan, lalu mode terdekat yang berhasil mengalirkan frame.
+- `blobs/libtensorflowlite_c-linux.so` ikut dibundel untuk inferensi TFLite.
+  Jika library atau model gagal dimuat, capture menampilkan pesan error dan
+  tidak mengirim status ke CRM.
+- Jika kamera tidak ditemukan atau izin ditolak, preview kosong dan aplikasi
+  tetap berjalan.
+
+Untuk memaksa mode demo:
+
+```bash
+fvm flutter run -d linux \
+  --dart-define=KIOSK_DEMO=true \
+  --dart-define=KIOSK_CONFIG=config/kiosk_config.linux.json
+```
 
 ## 1. Jalankan mock CRM
 
@@ -12,12 +43,24 @@ python3 tools/mock_crm.py --port 8002
 
 Kode uji:
 
-| Kode | Status | Perilaku |
+| Kode | Status backend | Perilaku |
 |---|---|---|
-| `V-001` | `waiting` | boleh Check In |
-| `V-002` | `in` | boleh Check Out |
-| `V-003` | `out` | akses ditolak |
-| `V-004` | `waiting`, belum validasi | akses ditolak |
+| `V-001` | `200`, `waiting` | boleh Check In |
+| `V-002` | `200`, `in` | boleh Check Out |
+| `V-003` | `400`, `Your status is out` | akses ditolak: kunjungan sudah ditutup |
+| `V-004` | `400`, `Not Validation Level One` | akses ditolak: validasi level satu belum selesai |
+| `V-005` | `400`, `Not Validation` | akses ditolak: belum divalidasi |
+| `V-006` | `200`, `in`, restricted area aktif | checkout ditolak `409 active_restricted_area` |
+| kode lain | `400`, `ERROR` | error: kode visitor tidak ditemukan |
+
+Untuk menguji `Not Authentication`, jalankan mock dengan kredensial yang
+diwajibkan lalu isi kredensial aplikasi dengan nilai yang salah:
+
+```bash
+python3 tools/mock_crm.py --port 8002 --username kiosk --password secret
+```
+
+Jika `--username` tidak diisi, mock menerima semua kredensial.
 
 ## 2. Jalankan aplikasi
 
@@ -28,13 +71,9 @@ fvm flutter run -d linux \
   --dart-define=KIOSK_CONFIG=config/kiosk_config.linux.json
 ```
 
-Jika ingin memaksa mode demo di platform lain:
-
-```bash
-fvm flutter run -d linux \
-  --dart-define=KIOSK_DEMO=true \
-  --dart-define=KIOSK_CONFIG=config/kiosk_config.linux.json
-```
+Tanpa `KIOSK_DEMO`, aplikasi memakai kamera UVC dan TFLite Linux. Jika kamera
+belum siap atau izin belum diberikan, gunakan mode demo di atas untuk menguji
+alur UI/CRM.
 
 ## 3. Alur uji
 
@@ -42,7 +81,8 @@ fvm flutter run -d linux \
    Tidak ada form input yang terlihat; input ditangkap secara tersembunyi.
 2. Data pengunjung muncul -> tekan **Check In**.
 3. Foto diambil **otomatis** setelah ~350 ms; tidak ada tombol Take Photo.
-4. Detektor demo mengembalikan wajah valid -> status `in` dikirim ke mock CRM.
+4. Detektor TFLite memvalidasi wajah; pada `KIOSK_DEMO=true`, detektor demo
+   selalu mengembalikan wajah valid -> status `in` dikirim ke mock CRM.
 5. Cek terminal mock CRM untuk log `PUT`.
 6. Untuk check-out, ketik `V-002` lalu Enter -> **Check Out**.
 
@@ -82,9 +122,13 @@ Batasan:
 
 ## Catatan
 
-- Kamera demo menghasilkan JPEG sintetis (tidak memakai webcam).
-- Detektor demo selalu mengembalikan wajah valid; ini hanya untuk menguji alur UI/CRM.
-- `V-004` menguji jalur "akses ditolak".
+- Kamera demo menghasilkan JPEG sintetis (tidak memakai webcam) dan hanya
+  dipakai saat `KIOSK_DEMO=true`.
+- Detektor demo selalu mengembalikan wajah valid; ini hanya untuk menguji alur
+  UI/CRM, bukan validasi wajah nyata.
+- `V-003` menguji jalur "sudah check-out", `V-004` "validasi level satu belum
+  selesai", `V-005` "belum divalidasi", dan `V-006` "checkout diblokir
+  restricted area".
 - State mock CRM kembali ke awal setiap server dijalankan ulang.
 - Fullscreen mengikuti `fullscreen` di config; demo Linux default `false`
   (jendela 768x1366), produksi Windows `true`.

@@ -49,11 +49,9 @@ class VisitorDetail {
   final String? photoData;
   final String? checkinAt;
 
-  bool get canCheckin =>
-      status == VisitStatus.waiting && levelOneValidation;
+  bool get canCheckin => status == VisitStatus.waiting && levelOneValidation;
 
-  bool get canCheckout =>
-      status == VisitStatus.checkedIn && levelOneValidation;
+  bool get canCheckout => status == VisitStatus.checkedIn && levelOneValidation;
 
   factory VisitorDetail.fromJson(Map<String, dynamic> json) {
     return VisitorDetail(

@@ -27,10 +27,18 @@ class EyeVisibilityHeuristic {
       return 0;
     }
     final centerX = (center.x * image.width).round().clamp(0, image.width - 1);
-    final centerY = (center.y * image.height).round().clamp(0, image.height - 1);
-    final radiusX = (patchRadiusRatio * image.width).round().clamp(1, image.width);
-    final radiusY =
-        (patchRadiusRatio * image.height).round().clamp(1, image.height);
+    final centerY = (center.y * image.height).round().clamp(
+      0,
+      image.height - 1,
+    );
+    final radiusX = (patchRadiusRatio * image.width).round().clamp(
+      1,
+      image.width,
+    );
+    final radiusY = (patchRadiusRatio * image.height).round().clamp(
+      1,
+      image.height,
+    );
     final startX = (centerX - radiusX).clamp(0, image.width - 1);
     final endX = (centerX + radiusX).clamp(0, image.width - 1);
     final startY = (centerY - radiusY).clamp(0, image.height - 1);

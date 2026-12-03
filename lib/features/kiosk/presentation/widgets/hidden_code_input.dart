@@ -54,17 +54,17 @@ class _HiddenCodeInputState extends State<HiddenCodeInput> {
           child: Opacity(
             opacity: 0,
             child: TextField(
-            key: const Key('hidden-code-input'),
-            controller: _controller,
-            focusNode: _focusNode,
-            autofocus: true,
-            showCursor: false,
-            enableInteractiveSelection: false,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              isCollapsed: true,
-            ),
+              key: const Key('hidden-code-input'),
+              controller: _controller,
+              focusNode: _focusNode,
+              autofocus: true,
+              showCursor: false,
+              enableInteractiveSelection: false,
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                isCollapsed: true,
+              ),
               onSubmitted: _submit,
             ),
           ),

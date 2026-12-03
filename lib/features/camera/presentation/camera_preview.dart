@@ -28,10 +28,7 @@ class CameraPreviewPlaceholder extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Camera preview',
-              style: KioskText.style(
-                size: 16,
-                color: Colors.white54,
-              ),
+              style: KioskText.style(size: 16, color: Colors.white54),
             ),
           ],
         ),

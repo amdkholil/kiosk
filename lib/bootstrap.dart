@@ -10,13 +10,17 @@ import 'core/clock/clock.dart';
 import 'core/config/app_config.dart';
 import 'core/logging/redacting_logger.dart';
 import 'features/camera/data/demo_camera_service.dart';
-import 'features/camera/data/windows_camera_service.dart';
+import 'features/camera/data/uvc_camera_service.dart';
+import 'features/camera/domain/camera_backend.dart';
 import 'features/camera/domain/camera_service.dart';
 import 'features/face/data/demo_face_detector.dart';
 import 'features/face/data/tflite_face_detector.dart';
+import 'features/face/data/tflite_lower_face_classifier.dart';
 import 'features/face/domain/capture_flow.dart';
 import 'features/face/domain/face_landmark_detector.dart';
+import 'features/face/domain/face_monitor.dart';
 import 'features/face/domain/face_visibility.dart';
+import 'features/face/domain/lower_face_classifier.dart';
 import 'features/face/domain/multi_frame_gate.dart';
 import 'features/face/domain/shadow_mode_recorder.dart';
 import 'features/kiosk/data/crm/crm_api.dart';
@@ -52,30 +56,43 @@ class KioskServices {
       gate: gate,
       shadowRecorder: shadowRecorder,
     );
-    final useDemoServices =
-        !Platform.isWindows || const bool.fromEnvironment('KIOSK_DEMO');
-    cameraService = useDemoServices
-        ? DemoCameraService()
-        : WindowsCameraService(config: config);
-    faceDetector =
-        useDemoServices ? const DemoFaceDetector() : TfliteFaceDetector();
+    final backend = selectCameraBackend(
+      isWindows: Platform.isWindows,
+      isLinux: Platform.isLinux,
+      forceDemo: const bool.fromEnvironment('KIOSK_DEMO'),
+    );
+    cameraService = switch (backend) {
+      CameraBackend.demo => DemoCameraService(),
+      CameraBackend.windows => UvcCameraService(config: config),
+      CameraBackend.linux => UvcCameraService(config: config),
+    };
+    faceDetector = backend == CameraBackend.demo
+        ? const DemoFaceDetector()
+        : TfliteFaceDetector();
+    maskClassifier = TfliteLowerFaceClassifier();
     captureFlow = CaptureFlow(
       cubit: cubit,
       camera: cameraService,
       detector: faceDetector,
+      maskClassifier: maskClassifier,
+    );
+    faceMonitor = FaceMonitor(
+      camera: cameraService,
+      detector: faceDetector,
+      maskClassifier: maskClassifier,
+      policy: policy,
     );
     audio = KioskAudio();
-    media = MediaCubit(
-      items: config.welcomeMedia,
-      player: MediaKitPlayer(),
-    );
+    media = MediaCubit(items: config.welcomeMedia, player: MediaKitPlayer());
   }
 
   final AppConfig config;
   late final KioskCubit cubit;
   late final CameraService cameraService;
   late final FaceLandmarkDetector faceDetector;
+  late final LowerFaceClassifier maskClassifier;
   late final CaptureFlow captureFlow;
+  late final FaceMonitor faceMonitor;
   late final MediaCubit media;
   late final KioskAudio audio;
 
@@ -93,6 +110,7 @@ class KioskServices {
   }
 
   Future<void> dispose() async {
+    faceMonitor.dispose();
     await cameraService.dispose();
     await media.close();
     await audio.dispose();
@@ -100,6 +118,7 @@ class KioskServices {
     if (detector is TfliteFaceDetector) {
       await detector.dispose();
     }
+    await maskClassifier.dispose();
     await cubit.close();
   }
 }
@@ -132,13 +151,14 @@ class _KioskRootState extends State<KioskRoot> {
 
   @override
   Widget build(BuildContext context) => KioskApp(
-        cubit: _services.cubit,
-        cameraService: _services.cameraService,
-        media: _services.media,
-        audio: _services.audio,
-        onCaptureRequested: _services.capture,
-        onClose: _services.close,
-      );
+    cubit: _services.cubit,
+    cameraService: _services.cameraService,
+    media: _services.media,
+    audio: _services.audio,
+    faceMonitor: _services.faceMonitor,
+    onCaptureRequested: _services.capture,
+    onClose: _services.close,
+  );
 }
 
 /// Log transisi fase saat debug; tidak mencatat data pengunjung.

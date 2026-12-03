@@ -4,10 +4,7 @@ import 'package:rebuild_flutter/features/kiosk/presentation/idle/idle_screen.dar
 
 final DateTime _fixedNow = DateTime(2026, 12, 2, 9, 41);
 
-Widget _host({
-  int mediaCount = 1,
-  bool ticker = true,
-}) {
+Widget _host({int mediaCount = 1, bool ticker = true}) {
   return MaterialApp(
     home: TickerMode(
       enabled: ticker,
@@ -24,8 +21,9 @@ Future<void> _pumpKiosk(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('idle menampilkan elemen utama pada kanvas 768x1366',
-      (tester) async {
+  testWidgets('idle menampilkan elemen utama pada kanvas 768x1366', (
+    tester,
+  ) async {
     await _pumpKiosk(tester);
 
     expect(find.byKey(const Key('home-logo')), findsOneWidget);
@@ -64,8 +62,9 @@ void main() {
     expect(find.byKey(const Key('home-slide-dots')), findsNothing);
   });
 
-  testWidgets('animasi chevron berhenti saat TickerMode nonaktif',
-      (tester) async {
+  testWidgets('animasi chevron berhenti saat TickerMode nonaktif', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(768, 1366));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 

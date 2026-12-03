@@ -91,6 +91,17 @@ install(CODE "
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 
+# TensorFlow Lite native library Linux (lihat blobs/README.md).
+# Build tetap berjalan tanpa library ini, tetapi inferensi TFLite akan gagal.
+set(TFLITE_SO "${CMAKE_CURRENT_SOURCE_DIR}/../blobs/libtensorflowlite_c-linux.so")
+if(EXISTS "${TFLITE_SO}")
+  install(FILES "${TFLITE_SO}"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/blobs/"
+    COMPONENT Runtime)
+else()
+  message(WARNING "libtensorflowlite_c-linux.so tidak ditemukan; TFLite Linux akan gagal saat runtime.")
+endif()
+
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
