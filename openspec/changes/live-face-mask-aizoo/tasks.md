@@ -23,8 +23,8 @@
 
 - [x] 4.1 Tambahkan unit test untuk preprocessing, anchor, decode, NMS, dan mapping; verifikasi seluruh test baru lulus.
 - [x] 4.2 Tambahkan benchmark/harness yang mengukur load, preprocessing, inference, decode+NMS, dan total per frame pada beberapa sampel; verifikasi harness menghasilkan laporan latency.
-- [ ] 4.3 Jalankan benchmark di Linux dan Windows dengan kamera/frame nyata; catat latency dan akurasi kualitatif pada wajah bermasker dan tidak.
-- [ ] 4.4 Bandingkan hasil dengan pipeline BlazeFace + EfficientNetB0 yang sekarang; verifikasi keputusan lanjut/tidak lanjut ke integrasi live overlay.
+- [x] 4.3 Jalankan benchmark di Linux dan Windows dengan kamera/frame nyata; catat latency dan akurasi kualitatif pada wajah bermasker dan tidak.
+- [x] 4.4 Bandingkan hasil dengan pipeline BlazeFace + EfficientNetB0 yang sekarang; verifikasi keputusan lanjut/tidak lanjut ke integrasi live overlay.
 - [x] 4.5 Jalankan `fvm flutter analyze` dan `fvm flutter test`; verifikasi seluruh suite lulus.
 
 ## Workflow follow-up

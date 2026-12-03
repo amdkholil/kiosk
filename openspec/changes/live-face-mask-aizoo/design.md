@@ -110,3 +110,21 @@ Hasil benchmark menjadi dasar keputusan integrasi ke `FaceMonitor`. Benchmark ti
 5. Laporkan latency/akurasi, lalu putuskan apakah lanjut ke integrasi live overlay.
 
 Rollback: hapus asset dan runner baru; belum ada perubahan UI atau gate, sehingga tidak ada perilaku produksi yang perlu dipulihkan.
+
+## Benchmark Results
+
+Benchmark memakai frame sintetis 640x480 dan sample foto nyata dari repo AIZOO.
+
+| Platform | AIZOO total | Pipeline lama total | Face | Mask |
+|---|---:|---:|---:|---:|
+| Linux | ~128-152 ms | ~131-139 ms | ~30 ms | ~101-109 ms |
+| Windows CI | **126 ms** | **161 ms** | **31 ms** | **129 ms** |
+
+Sample foto 464x330 pada Windows: 142 ms, 1 deteksi `maskOn` confidence 0.886.
+
+Keputusan:
+
+- AIZOO sekitar 20-25% lebih cepat dari pipeline lama di Windows.
+- Namun 126 ms per frame masih terlalu berat untuk dijalankan di UI thread pada target 3 FPS yang halus.
+- Jangan mengganti live overlay hanya dengan AIZOO tanpa worker isolate.
+- Langkah berikutnya: integrasi worker isolate; AIZOO dapat dipertimbangkan sebagai model live setelah itu.
