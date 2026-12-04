@@ -5,7 +5,7 @@
 Lihat `proposal.md` untuk motivasi. Kondisi yang membentuk desain:
 
 - `lib/bootstrap.dart` memilih service dengan `useDemoServices = !Platform.isWindows || KIOSK_DEMO`, sehingga Linux selalu memakai `DemoCameraService` dan `DemoFaceDetector`.
-- `WindowsCameraService` memakai `camera` + `camera_windows`: `availableCameras()`, `CameraController`, `takePicture()`, lalu decode JPEG ke grayscale.
+- Backend lama Windows memakai `camera` + `camera_windows`; pada implementasi final keduanya diganti `flutter_ffi_uvc` agar Windows dan Linux berbagi jalur UVC.
 - `TfliteFaceDetector` sudah ada dan memakai `tflite_flutter`; di Linux library native `libtensorflowlite_c-linux.so` belum disertakan. Repo baru memiliki DLL Windows.
 - Kamera yang terpasang di PC Linux terdeteksi sebagai perangkat UVC/USB (`/dev/video0..3`, dua kamera USB).
 - Proyek memakai Flutter 3.32.8 / Dart 3.8.1.
@@ -44,13 +44,13 @@ Gunakan `flutter_ffi_uvc` 1.3.0 untuk Linux. Paket ini mendukung Dart `>=3.8.1` 
 
 ### D2. Pisahkan service Linux, jangan ganti backend Windows
 
-`LinuxCameraService` mengimplementasikan `CameraService` yang sudah ada. Windows tetap memakai `WindowsCameraService` dan `camera_windows`. Pemilihan dilakukan di composition root:
+`UvcCameraService` mengimplementasikan `CameraService` yang sudah ada dan dipakai Windows maupun Linux. Pemilihan dilakukan di composition root:
 
 ```text
 KIOSK_DEMO=true?
   ya  -> DemoCameraService + DemoFaceDetector
   tidak
-    Windows -> WindowsCameraService + TfliteFaceDetector
+    Windows -> UvcCameraService + TfliteFaceDetector
     Linux   -> LinuxCameraService + TfliteFaceDetector
     lain    -> DemoCameraService + DemoFaceDetector
 ```
@@ -93,7 +93,7 @@ Tambahkan `blobs/libtensorflowlite_c-linux.so` (Linux x86_64) dari rilis `tphaka
 - **Mode kamera tidak stabil** → fallback kandidat mode, preferensi MJPEG, dan status error bila semua gagal.
 - **Bandwidth USB** → `startPreviewAuto` memilih mode yang benar-benar mengalir; dua kamera pada hub yang sama dapat saling berebut.
 - **Library TFLite Linux tidak kompatibel** → pin versi v2.17.1 x86_64, catat checksum, dan uji load model sebelum inferensi.
-- **Plugin baru memengaruhi build Windows** → jaga `camera_windows` tetap terpasang, verifikasi `flutter build windows` di CI.
+- **Plugin UVC memengaruhi build Windows** → verifikasi `flutter build windows`/CI dan preview kamera UVC di Windows.
 - **Urutan kamera berubah saat perangkat dicolok ulang** → dokumentasikan bahwa `camera_index` mengikuti enumerasi, bukan path tetap.
 - **Konflik dengan `kiosk-ui-redesign`** → implementasi setelah perubahan itu stabil atau merge `bootstrap.dart` secara manual.
 

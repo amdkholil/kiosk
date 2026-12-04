@@ -3,6 +3,20 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.1.1] - 2026-12-04
+
+### Changed
+
+- Layar idle menampilkan langkah alur di atas kartu scan.
+- Kartu scan dipersempit menjadi 400 px dan diposisikan rata tengah.
+- Footer menampilkan versi aplikasi sebenarnya dari metadata build
+  (`v2.1.1+5`), bukan teks statis `v1.0`.
+
+### Fixed
+
+- Kanvas kiosk mengisi layar yang lebih besar atau lebih kecil sambil menjaga
+  rasio desain 768x1366, sehingga tidak lagi berhenti di ukuran tengah.
+
 ## [2.1.0] - 2026-12-04
 
 ### Added

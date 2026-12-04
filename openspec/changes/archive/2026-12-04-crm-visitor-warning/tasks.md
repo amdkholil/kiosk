@@ -22,7 +22,7 @@
 - [x] 4.1 Tambahkan test `CrmApi` untuk 400 out, `Not Validation`, `Not Validation Level One`, `ERROR`, `Not Authentication`, dan 400 generik.
 - [x] 4.2 Tambahkan test cubit untuk rejection visitor, not found, auth, dan 400 generik.
 - [x] 4.3 Jalankan `flutter analyze` dan `flutter test`; verifikasi seluruh suite lulus.
-- [ ] 4.4 Uji manual dengan kode `out`, belum validasi, tidak ditemukan, dan kredensial salah; verifikasi modal yang muncul sesuai.
+- [x] 4.4 Uji manual dengan kode `out`, belum validasi, tidak ditemukan, dan kredensial salah; verifikasi modal yang muncul sesuai.
 
 ## Workflow follow-up
 

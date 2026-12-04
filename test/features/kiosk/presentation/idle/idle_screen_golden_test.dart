@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/idle/idle_screen.dart';
 
 Future<void> _loadFonts() async {
@@ -21,6 +22,13 @@ Widget _host() {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    PackageInfo.setMockInitialValues(
+      appName: 'AREA31 Kiosk',
+      packageName: 'id.area31.kiosk',
+      version: '2.1.1',
+      buildNumber: '5',
+      buildSignature: '',
+    );
     await _loadFonts();
   });
 

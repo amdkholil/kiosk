@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
@@ -66,17 +67,17 @@ class IdleScreen extends StatelessWidget {
         ),
         const Positioned(
           left: KioskSpacing.page,
-          top: 616,
-          width: 688,
-          height: 520,
-          child: _ScanCard(),
-        ),
-        const Positioned(
-          left: KioskSpacing.page,
-          top: 1160,
+          top: 680,
           width: 688,
           height: 120,
           child: _Steps(),
+        ),
+        const Positioned(
+          left: 184,
+          top: 850,
+          width: 400,
+          height: 260,
+          child: _ScanCard(),
         ),
         if (manualInput != null)
           Positioned(
@@ -89,7 +90,7 @@ class IdleScreen extends StatelessWidget {
         else
           const Positioned(
             left: 184,
-            top: 1236,
+            top: 1160,
             width: 400,
             height: 40,
             child: _ScannerPill(),
@@ -108,7 +109,7 @@ class IdleScreen extends StatelessWidget {
             width: 470,
             height: 18,
             child: Text(
-              'Need help? Contact the visitor security officer',
+              'Need help? Contact the security officer',
               style: KioskText.style(size: 12, color: KioskColors.textMuted),
             ),
           ),
@@ -117,11 +118,7 @@ class IdleScreen extends StatelessWidget {
             top: 1306,
             width: 208,
             height: 18,
-            child: Text(
-              'AREA31  ·  v1.0',
-              textAlign: TextAlign.right,
-              style: KioskText.style(size: 11, color: KioskColors.textMuted),
-            ),
+            child: const _AppVersionLabel(),
           ),
         ],
       ],
@@ -132,6 +129,48 @@ class IdleScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: KioskColors.background,
       body: KioskCanvas(onClose: onClose, child: content),
+    );
+  }
+}
+
+class _AppVersionLabel extends StatefulWidget {
+  const _AppVersionLabel();
+
+  @override
+  State<_AppVersionLabel> createState() => _AppVersionLabelState();
+}
+
+class _AppVersionLabelState extends State<_AppVersionLabel> {
+  String _text = 'AREA31';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final build = info.buildNumber.isEmpty ? '' : '+${info.buildNumber}';
+      final version = info.version.isEmpty ? '' : '  ·  v${info.version}$build';
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _text = 'AREA31$version';
+      });
+    } catch (_) {
+      // Tetap tampilkan nama aplikasi bila metadata versi tidak tersedia.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _text,
+      textAlign: TextAlign.right,
+      style: KioskText.style(size: 11, color: KioskColors.textMuted),
     );
   }
 }
@@ -373,10 +412,12 @@ class _ScanCard extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           Positioned(
-            left: 36,
-            top: 32,
+            left: 24,
+            right: 24,
+            top: 26,
             child: Text(
               'SCAN TO CONTINUE',
+              textAlign: TextAlign.center,
               style: KioskText.style(
                 size: 11,
                 color: KioskColors.amber,
@@ -385,25 +426,27 @@ class _ScanCard extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 36,
-            top: 54,
-            width: 616,
+            left: 24,
+            right: 24,
+            top: 48,
             child: Text(
               'Scan your QR code',
               key: const Key('home-prompt'),
+              textAlign: TextAlign.center,
               style: KioskText.style(
-                size: 30,
+                size: 24,
                 color: KioskColors.text,
                 weight: FontWeight.bold,
               ),
             ),
           ),
           Positioned(
-            left: 36,
-            top: 102,
-            width: 616,
+            left: 24,
+            right: 24,
+            top: 86,
             child: Text(
               'Your visitor pass opens the gate in seconds.',
+              textAlign: TextAlign.center,
               style: KioskText.style(
                 size: 15,
                 color: KioskColors.textSecondary,
@@ -412,38 +455,9 @@ class _ScanCard extends StatelessWidget {
           ),
           const Positioned(left: 0, top: 134, right: 0, child: _ScanChevrons()),
           Positioned(
-            left: 244,
-            top: 202,
-            width: 200,
-            height: 200,
-            child: Container(
-              key: const Key('home-qr'),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A0806),
-                borderRadius: BorderRadius.circular(KioskRadii.media),
-                border: Border.all(color: const Color(0xFF3A2E1E), width: 1.5),
-              ),
-              child: const Stack(
-                children: <Widget>[
-                  Positioned(
-                    left: 34,
-                    top: 34,
-                    width: 132,
-                    height: 132,
-                    child: CustomPaint(painter: _QrPainter()),
-                  ),
-                  _ScanCorner(alignment: Alignment.topLeft),
-                  _ScanCorner(alignment: Alignment.topRight),
-                  _ScanCorner(alignment: Alignment.bottomRight),
-                  _ScanCorner(alignment: Alignment.bottomLeft),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 36,
-            top: 416,
-            width: 616,
+            left: 24,
+            right: 24,
+            top: 184,
             child: Text(
               'Hold your pass 15–20 cm from the scanner',
               textAlign: TextAlign.center,
@@ -454,9 +468,9 @@ class _ScanCard extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 36,
-            top: 446,
-            width: 616,
+            left: 24,
+            right: 24,
+            top: 210,
             child: Text(
               'Trouble scanning? Ask a staff member for help.',
               textAlign: TextAlign.center,
@@ -515,116 +529,6 @@ class _ScanChevronsState extends State<_ScanChevrons>
       },
     );
   }
-}
-
-class _ScanCorner extends StatelessWidget {
-  const _ScanCorner({required this.alignment});
-
-  final Alignment alignment;
-
-  @override
-  Widget build(BuildContext context) {
-    const length = 22.0;
-    const thickness = 3.0;
-    final isTop = alignment.y < 0;
-    final isLeft = alignment.x < 0;
-
-    return Align(
-      alignment: alignment,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: length,
-          height: length,
-          child: Stack(
-            children: <Widget>[
-              Align(
-                alignment: isTop ? Alignment.topCenter : Alignment.bottomCenter,
-                child: Container(
-                  width: length,
-                  height: thickness,
-                  color: KioskColors.amber,
-                ),
-              ),
-              Align(
-                alignment: isLeft
-                    ? Alignment.centerLeft
-                    : Alignment.centerRight,
-                child: Container(
-                  width: thickness,
-                  height: length,
-                  color: KioskColors.amber,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QrPainter extends CustomPainter {
-  const _QrPainter();
-
-  static const int _modules = 21;
-
-  bool _isFinder(int row, int col) {
-    final inTopLeft = row < 7 && col < 7;
-    final inTopRight = row < 7 && col > _modules - 8;
-    final inBottomLeft = row > _modules - 8 && col < 7;
-    return inTopLeft || inTopRight || inBottomLeft;
-  }
-
-  void _finder(Canvas canvas, double cell, int row, int col, Paint paint) {
-    final origin = Offset(col * cell, row * cell);
-    canvas.drawRect(
-      Rect.fromLTWH(origin.dx, origin.dy, cell * 7, cell * 7),
-      paint,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(origin.dx + cell, origin.dy + cell, cell * 5, cell * 5),
-      Paint()..color = const Color(0xFF0A0806),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(
-        origin.dx + cell * 2,
-        origin.dy + cell * 2,
-        cell * 3,
-        cell * 3,
-      ),
-      paint,
-    );
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cell = size.width / _modules;
-    final paint = Paint()..color = KioskColors.text;
-    for (var row = 0; row < _modules; row++) {
-      for (var col = 0; col < _modules; col++) {
-        if (_isFinder(row, col)) {
-          continue;
-        }
-        final timing = row == 6 || col == 6;
-        final on = timing
-            ? (row + col).isEven
-            : ((row * 37 + col * 17) % 11) < 5;
-        if (on) {
-          canvas.drawRect(
-            Rect.fromLTWH(col * cell, row * cell, cell, cell),
-            paint,
-          );
-        }
-      }
-    }
-    _finder(canvas, cell, 0, 0, paint);
-    _finder(canvas, cell, 0, _modules - 7, paint);
-    _finder(canvas, cell, _modules - 7, 0, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _QrPainter oldDelegate) => false;
 }
 
 class _Steps extends StatelessWidget {

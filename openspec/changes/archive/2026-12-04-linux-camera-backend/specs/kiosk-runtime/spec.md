@@ -28,7 +28,7 @@ Di Windows dan Linux kiosk SHALL memakai kamera asli dan detektor wajah TFLite; 
 
 ### Requirement: Inisialisasi kamera
 
-Kiosk SHALL menginisialisasi kamera saat startup memakai `camera_index`; di Windows `camera_width` memilih preset resolusi, sedangkan di Linux `camera_width` dan `camera_height` menjadi target mode kamera; jika kamera tidak tersedia atau gagal dibuka, preview SHALL kosong dan status kamera tidak siap tanpa menghentikan aplikasi.
+Kiosk SHALL menginisialisasi kamera saat startup memakai `camera_index`; di Windows dan Linux `camera_width` dan `camera_height` menjadi target mode kamera UVC; jika kamera tidak tersedia atau gagal dibuka, preview SHALL kosong dan status kamera tidak siap tanpa menghentikan aplikasi.
 
 #### Scenario: Kamera tidak ditemukan
 
@@ -43,7 +43,12 @@ Kiosk SHALL menginisialisasi kamera saat startup memakai `camera_index`; di Wind
 #### Scenario: Preset resolusi
 
 - **WHEN** aplikasi berjalan di Windows dan `camera_width` bernilai 640, 1280, atau lebih besar dari 1280
-- **THEN** kiosk meminta preset resolusi medium, high, atau very high secara berurutan
+- **THEN** kiosk memilih mode UVC yang paling mendekati resolusi tersebut
+
+#### Scenario: Pemilihan mode kamera
+
+- **WHEN** aplikasi berjalan di Windows atau Linux dan kamera menyediakan beberapa mode
+- **THEN** kiosk memilih mode yang paling mendekati `camera_width` x `camera_height`
 
 #### Scenario: Kamera Linux gagal dibuka
 

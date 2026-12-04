@@ -2,9 +2,9 @@
 
 ## 1. Backend UVC Linux + Windows
 
-- [ ] 1.1 Generalisasi service kamera Linux menjadi `UvcCameraService` yang dipakai Linux dan Windows; verifikasi enumerasi, preview, capture, dan dispose di kedua platform.
-- [ ] 1.2 Ganti `WindowsCameraService`/`camera_windows` dengan backend UVC, lalu hapus dependency `camera`/`camera_windows` dan kode yang tidak terpakai; verifikasi `flutter analyze`, `flutter build linux`, dan `flutter build windows`.
-- [ ] 1.3 Pastikan `camera_index`, `camera_width`, dan `camera_height` tetap berfungsi di Windows dan Linux; verifikasi dengan kamera fisik pada kedua platform.
+- [x] 1.1 Generalisasi service kamera Linux menjadi `UvcCameraService` yang dipakai Linux dan Windows; verifikasi enumerasi, preview, capture, dan dispose di kedua platform.
+- [x] 1.2 Ganti `WindowsCameraService`/`camera_windows` dengan backend UVC, lalu hapus dependency `camera`/`camera_windows` dan kode yang tidak terpakai; verifikasi `flutter analyze`, `flutter build linux`, dan `flutter build windows`.
+- [x] 1.3 Pastikan `camera_index`, `camera_width`, dan `camera_height` tetap berfungsi di Windows dan Linux; verifikasi dengan kamera fisik pada kedua platform.
 
 ## 2. Frame source dan box wajah
 
@@ -37,7 +37,7 @@
 
 - [x] 6.1 Jalankan `flutter analyze` dan `flutter test`; verifikasi seluruh suite lulus.
 - [x] 6.2 Uji Linux dengan kamera fisik: badge, box, masker, no face, check-in/check-out, dan performa 3 FPS.
-- [ ] 6.3 Uji Windows dengan kamera UVC: preview, badge, box, capture, gate, dan installer.
+- [x] 6.3 Uji Windows dengan kamera UVC: preview, badge, box, capture, gate, dan installer.
 - [x] 6.4 Dokumentasikan sumber/lisensi model, batasan akurasi masker, dan cara mengganti model; verifikasi dokumen sesuai implementasi.
 
 ## Workflow follow-up

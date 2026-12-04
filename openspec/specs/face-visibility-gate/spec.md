@@ -93,7 +93,7 @@ Keputusan satu frame SHALL gagal jika ada kriteria gagal, SHALL peringatan jika 
 
 ### Requirement: Toleransi atribut dan penutup wajah
 
-Gate MUST NOT menolak pengunjung berdasarkan hijab, peci, topi, atau kacamata; gate SHALL menilai visibilitas wajah dan mata, serta SHALL menolak masker atau cadar yang menutup hidung atau mulut melalui kriteria lower face.
+Gate MUST NOT menolak pengunjung berdasarkan hijab, peci, topi, atau kacamata; gate SHALL menilai visibilitas wajah dan mata, serta SHALL memberi peringatan yang dapat di-override bila masker atau cadar menutup hidung atau mulut melalui kriteria lower face.
 
 #### Scenario: Hijab, peci, atau topi dengan wajah terlihat
 
@@ -107,8 +107,13 @@ Gate MUST NOT menolak pengunjung berdasarkan hijab, peci, topi, atau kacamata; g
 
 #### Scenario: Masker menutup hidung dan mulut
 
-- **WHEN** model lower face tersedia dan menyatakan hidung atau mulut tertutup
-- **THEN** gate memutuskan gagal
+- **WHEN** model lower face tersedia dan menyatakan hidung atau mulut tertutup karena masker
+- **THEN** gate memberi peringatan, bukan kegagalan yang memblokir, sehingga pengunjung dapat mencoba lagi atau petugas dapat memilih override
+
+#### Scenario: Wajah atau mata gagal
+
+- **WHEN** wajah tidak terdeteksi atau mata tidak terlihat
+- **THEN** gate tetap memutuskan gagal dan override tidak tersedia
 
 ### Requirement: Agregasi multi-frame
 
@@ -192,3 +197,27 @@ Rekaman mode bayangan SHALL memuat nomor visit, keputusan, skor, `would_block`, 
 
 - **WHEN** mode bayangan mencatat keputusan gate
 - **THEN** entri log memuat field keputusan yang diizinkan dan tidak memuat foto atau kredensial
+
+### Requirement: Klasifikasi masker lower-face
+
+Ketika model masker tersedia, kiosk SHALL mengklasifikasikan crop wajah ke kelas `Mask On`, `Mask Incorrect`, atau `No Mask`, lalu memetakan hasilnya ke `lowerFaceVisibility` 0.0, 0.3, dan 1.0 secara berurutan; klasifikasi dengan keyakinan rendah SHALL menghasilkan visibilitas tidak tersedia.
+
+#### Scenario: Tidak memakai masker
+
+- **WHEN** model mengklasifikasikan crop wajah sebagai `No Mask`
+- **THEN** `lowerFaceVisibility` bernilai 1.0 dan kriteria lower face dapat lulus
+
+#### Scenario: Masker menutup hidung dan mulut
+
+- **WHEN** model mengklasifikasikan crop wajah sebagai `Mask On`
+- **THEN** `lowerFaceVisibility` bernilai 0.0 dan kriteria lower face gagal
+
+#### Scenario: Masker dipakai tidak benar
+
+- **WHEN** model mengklasifikasikan crop wajah sebagai `Mask Incorrect`
+- **THEN** `lowerFaceVisibility` bernilai 0.3 dan kriteria lower face memberi peringatan
+
+#### Scenario: Keyakinan model rendah
+
+- **WHEN** keyakinan klasifikasi masker berada di bawah ambang minimum
+- **THEN** `lowerFaceVisibility` tidak tersedia dan gate memberi peringatan `Mask check is not available. Officer may continue.`

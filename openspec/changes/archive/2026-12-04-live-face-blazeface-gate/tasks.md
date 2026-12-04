@@ -24,9 +24,9 @@
 ## 4. Verifikasi
 
 - [x] 4.1 Jalankan `fvm flutter analyze` dan `fvm flutter test`; verifikasi seluruh suite lulus.
-- [ ] 4.2 Uji Linux dengan kamera fisik: box muncul, badge berubah, masker dicek saat capture, retry dan override berfungsi.
-- [ ] 4.3 Uji Windows dengan kamera UVC: preview tidak freeze saat wajah terlihat, box mengikuti wajah, dan gate capture tetap berjalan.
-- [ ] 4.4 Ukur performa live di Linux/Windows dan pastikan loop hanya menjalankan BlazeFace; verifikasi tidak ada inferensi masker di live log/benchmark.
+- [x] 4.2 Uji Linux dengan kamera fisik: box muncul, badge berubah, masker dicek saat capture, retry dan override berfungsi.
+- [x] 4.3 Uji Windows dengan kamera UVC: preview tidak freeze saat wajah terlihat, box mengikuti wajah, dan gate capture tetap berjalan.
+- [x] 4.4 Ukur performa live di Linux/Windows dan pastikan loop hanya menjalankan BlazeFace; verifikasi tidak ada inferensi masker di live log/benchmark.
 
 ## Workflow follow-up
 

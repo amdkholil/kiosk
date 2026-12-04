@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/idle/idle_screen.dart';
 
 final DateTime _fixedNow = DateTime(2026, 12, 2, 9, 41);
@@ -21,6 +22,16 @@ Future<void> _pumpKiosk(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() {
+    PackageInfo.setMockInitialValues(
+      appName: 'AREA31 Kiosk',
+      packageName: 'id.area31.kiosk',
+      version: '2.1.1',
+      buildNumber: '5',
+      buildSignature: '',
+    );
+  });
+
   testWidgets('idle menampilkan elemen utama pada kanvas 768x1366', (
     tester,
   ) async {
@@ -29,14 +40,10 @@ void main() {
     expect(find.byKey(const Key('home-logo')), findsOneWidget);
     expect(find.byKey(const Key('home-video')), findsOneWidget);
     expect(find.byKey(const Key('home-prompt')), findsOneWidget);
-    expect(find.byKey(const Key('home-qr')), findsOneWidget);
+    expect(find.byKey(const Key('home-qr')), findsNothing);
     expect(find.byKey(const Key('home-steps')), findsOneWidget);
     expect(find.byKey(const Key('home-scanner-hint')), findsOneWidget);
     expect(find.text('QR SCANNER IS BELOW THE SCREEN'), findsOneWidget);
-
-    final qr = tester.getTopLeft(find.byKey(const Key('home-qr')));
-    expect(qr.dx, closeTo(284, 3));
-    expect(qr.dy, closeTo(818, 3));
 
     final pill = tester.getRect(find.byKey(const Key('home-scanner-hint')));
     expect(pill.height, greaterThanOrEqualTo(40));

@@ -4,7 +4,7 @@
 
 - [x] 1.1 Tambahkan `flutter_ffi_uvc: ^1.3.0` ke `pubspec.yaml`, jalankan `flutter pub get`, lalu verifikasi dependency ter-resolve untuk Dart 3.8.1/Flutter 3.32.8.
 - [x] 1.2 Ubah pemilihan service di `lib/bootstrap.dart` menjadi: `KIOSK_DEMO=true` → demo, Windows → Windows, Linux → Linux, platform lain → demo; pisahkan logika ini ke helper yang dapat diuji dan verifikasi dengan unit test `flutter test`.
-- [ ] 1.3 Pastikan `camera_windows` dan jalur Windows tidak dihapus; verifikasi `flutter build windows` atau workflow Windows CI tetap berhasil.
+- [x] 1.3 Verifikasi jalur Windows memakai `UvcCameraService` dan `flutter build windows`/workflow Windows CI berhasil.
 
 ## 2. Linux camera service
 
@@ -27,7 +27,7 @@
 
 - [x] 5.1 Jalankan `flutter analyze` dan `flutter test`; verifikasi seluruh test lulus.
 - [x] 5.2 Uji end-to-end di Linux dengan kamera fisik: preview, scan `V-001`, Check In, capture, gate TFLite, kirim status ke mock CRM, dan layar sukses; tentukan `camera_index` default yang benar.
-- [ ] 5.3 Verifikasi build Windows tetap berhasil dan backend `camera_windows` tidak berubah; jalankan workflow Windows CI atau `flutter build windows`.
+- [x] 5.3 Verifikasi build Windows berhasil dan kamera UVC berfungsi di Windows (preview + capture).
 
 ## Workflow follow-up
 

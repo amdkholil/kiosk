@@ -66,7 +66,7 @@ class KioskCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: KioskColors.background,
-      child: Center(
+      child: SizedBox.expand(
         child: FittedBox(
           fit: BoxFit.contain,
           child: SizedBox(
