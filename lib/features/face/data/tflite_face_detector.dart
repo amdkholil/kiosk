@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../domain/blaze_face_post_processor.dart';
@@ -35,7 +36,8 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
     }
 
     final inputSize = runner.inputSize;
-    final raw = await runner.run(_preprocess(image, inputSize));
+    final layout = _LetterboxLayout.forImage(image, inputSize);
+    final raw = await runner.run(_preprocess(image, layout));
     final faces =
         BlazeFacePostProcessor(
           scoreThreshold: scoreThreshold,
@@ -50,18 +52,25 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
       return const FaceObservation(faceDetected: false);
     }
 
-    final face = faces.first;
-    final leftEye = face.keypoints[0];
-    final rightEye = face.keypoints[1];
+    // Kiosk menghadap satu pengunjung; pilih wajah terbesar agar wajah di
+    // latar belakang tidak mengambil alih bounding box.
+    final face = faces.reduce(
+      (current, candidate) =>
+          candidate.box.area > current.box.area ? candidate : current,
+    );
+    final box = layout.mapBox(face.box);
+    final keypoints = face.keypoints.map(layout.mapPoint).toList();
+    final leftEye = keypoints[0];
+    final rightEye = keypoints[1];
     return FaceObservation(
       faceDetected: true,
       detectionConfidence: face.score,
-      faceSizeRatio: face.box.width * face.box.height,
-      box: face.box,
+      faceSizeRatio: box.width * box.height,
+      box: box,
       leftEye: leftEye,
       rightEye: rightEye,
-      nose: face.keypoints[2],
-      mouth: face.keypoints[3],
+      nose: keypoints[2],
+      mouth: keypoints[3],
       leftEyeContrast: eyeHeuristic.contrast(image, leftEye),
       rightEyeContrast: eyeHeuristic.contrast(image, rightEye),
       lowerFaceVisibility: null,
@@ -72,20 +81,22 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
     return _loading ??= runner.load();
   }
 
-  Float32List _preprocess(GrayImage image, int size) {
-    final input = Float32List(size * size * 3);
-    for (var y = 0; y < size; y++) {
-      final sourceY = (y * image.height / size).floor().clamp(
+  Float32List _preprocess(GrayImage image, _LetterboxLayout layout) {
+    final size = layout.inputSize;
+    final input = Float32List(size * size * 3)
+      ..fillRange(0, size * size * 3, -1);
+    for (var y = 0; y < layout.scaledHeight; y++) {
+      final sourceY = (y * image.height / layout.scaledHeight).floor().clamp(
         0,
         image.height - 1,
       );
-      for (var x = 0; x < size; x++) {
-        final sourceX = (x * image.width / size).floor().clamp(
+      for (var x = 0; x < layout.scaledWidth; x++) {
+        final sourceX = (x * image.width / layout.scaledWidth).floor().clamp(
           0,
           image.width - 1,
         );
         final value = image.pixelAt(sourceX, sourceY) / 127.5 - 1.0;
-        final offset = (y * size + x) * 3;
+        final offset = ((layout.offsetY + y) * size + (layout.offsetX + x)) * 3;
         input[offset] = value;
         input[offset + 1] = value;
         input[offset + 2] = value;
@@ -95,4 +106,61 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
   }
 
   Future<void> dispose() => runner.dispose();
+}
+
+/// Letterbox frame ke input persegi tanpa mengubah rasio wajah.
+class _LetterboxLayout {
+  const _LetterboxLayout({
+    required this.inputSize,
+    required this.scaledWidth,
+    required this.scaledHeight,
+    required this.offsetX,
+    required this.offsetY,
+  });
+
+  factory _LetterboxLayout.forImage(GrayImage image, int inputSize) {
+    final scale = math.min(inputSize / image.width, inputSize / image.height);
+    final scaledWidth = (image.width * scale)
+        .round()
+        .clamp(1, inputSize)
+        .toInt();
+    final scaledHeight = (image.height * scale)
+        .round()
+        .clamp(1, inputSize)
+        .toInt();
+    return _LetterboxLayout(
+      inputSize: inputSize,
+      scaledWidth: scaledWidth,
+      scaledHeight: scaledHeight,
+      offsetX: (inputSize - scaledWidth) ~/ 2,
+      offsetY: (inputSize - scaledHeight) ~/ 2,
+    );
+  }
+
+  final int inputSize;
+  final int scaledWidth;
+  final int scaledHeight;
+  final int offsetX;
+  final int offsetY;
+
+  NormalizedBox mapBox(NormalizedBox box) {
+    return NormalizedBox(
+      left: _mapX(box.left),
+      top: _mapY(box.top),
+      right: _mapX(box.right),
+      bottom: _mapY(box.bottom),
+    );
+  }
+
+  NormalizedPoint mapPoint(NormalizedPoint point) {
+    return NormalizedPoint(_mapX(point.x), _mapY(point.y));
+  }
+
+  double _mapX(double value) {
+    return ((value * inputSize - offsetX) / scaledWidth).clamp(0.0, 1.0);
+  }
+
+  double _mapY(double value) {
+    return ((value * inputSize - offsetY) / scaledHeight).clamp(0.0, 1.0);
+  }
 }

@@ -207,29 +207,37 @@ void main() {
     expect(crm.updates, isEmpty);
   });
 
-  test('masker yang terdeteksi memblokir upload', () async {
-    final crm = FakeCrm();
-    final controller = buildController(crm);
-    addTearDown(controller.close);
-    final flow = CaptureFlow(
-      cubit: controller,
-      camera: FakeCameraService(
-        photoBytes: Uint8List.fromList(
-          img.encodeJpg(img.Image(width: 32, height: 32)),
+  test(
+    'masker yang terdeteksi menjadi warning yang dapat di-override',
+    () async {
+      final crm = FakeCrm();
+      final controller = buildController(crm);
+      addTearDown(controller.close);
+      final flow = CaptureFlow(
+        cubit: controller,
+        camera: FakeCameraService(
+          photoBytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 32, height: 32)),
+          ),
         ),
-      ),
-      detector: PassingDetector(),
-      maskClassifier: FakeMaskClassifier(MaskLabel.maskOn),
-    );
+        detector: PassingDetector(),
+        maskClassifier: FakeMaskClassifier(MaskLabel.maskOn),
+      );
 
-    await controller.scan('V-1');
-    controller.requestCheckin();
-    await flow.captureAndSubmit();
+      await controller.scan('V-1');
+      controller.requestCheckin();
+      await flow.captureAndSubmit();
 
-    expect(controller.phase, KioskPhase.checkinReady);
-    expect(controller.gateResult?.decision, GateDecision.fail);
-    expect(crm.updates, isEmpty);
-  });
+      expect(controller.phase, KioskPhase.validating);
+      expect(controller.gateResult?.decision, GateDecision.warn);
+      expect(controller.awaitingOverride, isTrue);
+      expect(crm.updates, isEmpty);
+
+      await controller.overrideAndSubmit();
+      expect(crm.updates, hasLength(1));
+      expect(controller.phase, KioskPhase.success);
+    },
+  );
 
   test('no mask meloloskan gate dan mengirim foto', () async {
     final crm = FakeCrm();

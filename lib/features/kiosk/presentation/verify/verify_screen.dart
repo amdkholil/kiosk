@@ -383,8 +383,7 @@ class _LiveFaceBadgeState extends State<_LiveFaceBadge> {
       builder: (context, _) {
         final status = monitor.state.status;
         final color = switch (status) {
-          LiveFaceStatus.ok => const Color(0xFF34D399),
-          LiveFaceStatus.covered => KioskColors.amber,
+          LiveFaceStatus.detected => const Color(0xFF34D399),
           LiveFaceStatus.noFace => const Color(0xFFF87171),
         };
         return _CameraBadge(
@@ -413,18 +412,11 @@ class _LiveFaceBox extends StatelessWidget {
         if (box == null || state.status == LiveFaceStatus.noFace) {
           return const SizedBox.shrink();
         }
-        final displayBox = monitor.previewMirrored
-            ? NormalizedBox(
-                left: 1 - box.right,
-                top: box.top,
-                right: 1 - box.left,
-                bottom: box.bottom,
-              )
-            : box;
         return CustomPaint(
+          key: const Key('live-face-box'),
           painter: _FaceBoxPainter(
-            box: displayBox,
-            color: state.status == LiveFaceStatus.ok
+            box: box,
+            color: state.status == LiveFaceStatus.detected
                 ? const Color(0xFF34D399)
                 : KioskColors.amber,
           ),

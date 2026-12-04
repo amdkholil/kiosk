@@ -1,59 +1,54 @@
 # Live Face Overlay
 
-Layar verifikasi menampilkan status wajah live dan bounding box di atas preview
-kamera. Analisis memakai frame terbaru maksimal **3 FPS**; frame lama dibuang
-dan inferensi tidak ditumpuk.
+Layar verifikasi menampilkan bounding box wajah dan status deteksi live.
+Analisis live memakai **BlazeFace saja** dan berjalan maksimal **3 FPS**; frame
+lama dibuang dan inferensi tidak ditumpuk.
 
 ## Status
 
 | Badge | Arti |
 |---|---|
-| `FACE OK` | wajah, mata, dan lower face terlihat |
-| `FACE COVERED` | wajah terdeteksi tetapi mata/lower face tertutup (termasuk masker) |
+| `FACE DETECTED` | wajah terdeteksi; box digambar mengikuti wajah |
 | `NO FACE` | wajah tidak terdeteksi |
 
-Overlay hanya informatif. Keputusan check-in/check-out tetap memakai gate
-capture dan tidak mengirim data dari analisis live.
+Masker **tidak** dinilai di loop live. Pemeriksaan masker dilakukan sekali saat
+pengunjung menekan Check In atau Check Out melalui capture gate.
+
+## Alur capture
+
+```text
+tombol Check In/Check Out
+  -> ambil foto
+  -> BlazeFace + mask classifier
+  -> gate:
+       pass  -> kirim ke CRM
+       warn  -> Try Again / Continue (Override)
+       fail  -> Try Again
+```
+
+Masker yang terdeteksi menjadi peringatan yang dapat di-override petugas.
+Wajah tidak terdeteksi atau mata tidak terlihat tetap memblokir upload.
 
 ## Model
 
-Model masker/lower-face:
+Live overlay memakai:
 
 ```text
-assets/models/face_mask.tflite
+assets/models/face_detection_short_range.tflite
 ```
 
-- Sumber: [`rajneeshbabu/face-mask-detector`](https://github.com/rajneeshbabu/face-mask-detector) (`models/face_mask_fp16.tflite`)
-- Arsitektur: EfficientNetB0, input 224x224 RGB
-- Kelas: `Mask On`, `Mask Incorrect`, `No Mask`
-- Lisensi: MIT
-- SHA-256: `4476f50b0c79adfa76f380a4c2b64b0793684522fd65e61c283ddc7d7a9d6af7`
+- Sumber: MediaPipe BlazeFace short-range
+- Lisensi: Apache-2.0
+- Input: `[1, 128, 128, 3]` float32
+- Output: box wajah, confidence, 6 keypoint
 
-Mapping ke gate:
-
-| Kelas | `lowerFaceVisibility` |
-|---|---:|
-| `Mask On` | 0.0 (gagal) |
-| `Mask Incorrect` | 0.3 (peringatan) |
-| `No Mask` | 1.0 (lulus) |
-
-Keyakinan model di bawah `0.6` dianggap tidak tersedia; gate memberi
-peringatan dan petugas dapat melanjutkan.
-
-## Mengganti model
-
-1. Ganti `assets/models/face_mask.tflite` dengan model TFLite 3 kelas.
-2. Pastikan urutan kelas tetap `Mask On`, `Mask Incorrect`, `No Mask`; jika
-   berbeda, sesuaikan mapping di `lib/features/face/data/tflite_lower_face_classifier.dart`.
-3. Perbarui SHA-256 dan sumber di dokumen ini.
-4. Uji ulang `flutter test` dan uji kamera di Linux/Windows.
+Model masker `assets/models/face_mask.tflite` hanya dipakai capture gate.
 
 ## Keterbatasan
 
-- Akurasi bergantung pada data latih dan kondisi cahaya; validasi di lokasi kiosk.
-- Model hanya memeriksa crop wajah; penutup wajah yang tidak terdeteksi sebagai
-  masker dapat terbaca sebagai `No Mask`.
-- Analisis live memakai CPU; jika frame drop, turunkan FPS atau pindahkan
-  inferensi ke isolate terpisah.
+- Status masker tidak terlihat saat live; baru diketahui setelah capture.
+- Akurasi masker bergantung pada data latih dan kondisi cahaya; validasi di
+  lokasi kiosk.
+- Box wajah dapat hilang saat wajah sangat kecil, blur, atau tertutup berat.
 - Di Linux, preview dimirror; bounding box dikoreksi di UI. Di Windows preview
   tidak dimirror.

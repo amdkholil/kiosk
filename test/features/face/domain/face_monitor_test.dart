@@ -2,15 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/features/camera/domain/camera_frame.dart';
 import 'package:rebuild_flutter/features/camera/domain/camera_service.dart';
 import 'package:rebuild_flutter/features/face/domain/face_landmark_detector.dart';
 import 'package:rebuild_flutter/features/face/domain/face_monitor.dart';
 import 'package:rebuild_flutter/features/face/domain/face_observation.dart';
-import 'package:rebuild_flutter/features/face/domain/face_visibility.dart';
 import 'package:rebuild_flutter/features/face/domain/gray_image.dart';
-import 'package:rebuild_flutter/features/face/domain/lower_face_classifier.dart';
 
 class FakeCamera implements CameraService {
   final ChangeNotifier _notifier = ChangeNotifier();
@@ -70,59 +67,33 @@ class FakeCamera implements CameraService {
 }
 
 class FakeDetector implements FaceLandmarkDetector {
+  FakeDetector({this.faceDetected = true});
+
+  final bool faceDetected;
+
   @override
   Future<FaceObservation> detect(GrayImage image) async {
-    return const FaceObservation(
-      faceDetected: true,
-      detectionConfidence: 0.9,
-      faceSizeRatio: 0.2,
-      box: NormalizedBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
-      leftEye: NormalizedPoint(0.3, 0.4),
-      rightEye: NormalizedPoint(0.7, 0.4),
-      leftEyeContrast: 0.5,
-      rightEyeContrast: 0.5,
+    return FaceObservation(
+      faceDetected: faceDetected,
+      detectionConfidence: faceDetected ? 0.9 : 0,
+      faceSizeRatio: faceDetected ? 0.2 : 0,
+      box: faceDetected
+          ? const NormalizedBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9)
+          : null,
+      leftEye: faceDetected ? const NormalizedPoint(0.3, 0.4) : null,
+      rightEye: faceDetected ? const NormalizedPoint(0.7, 0.4) : null,
+      leftEyeContrast: faceDetected ? 0.5 : null,
+      rightEyeContrast: faceDetected ? 0.5 : null,
       lowerFaceVisibility: null,
     );
   }
 }
 
-class FakeMaskClassifier implements LowerFaceClassifier {
-  FakeMaskClassifier(this.label);
-
-  MaskLabel? label;
-
-  @override
-  Future<LowerFaceClassification> classifyRgb({
-    required Uint8List rgb,
-    required int width,
-    required int height,
-    required NormalizedBox box,
-  }) async {
-    return LowerFaceClassification(label: label, confidence: 0.9);
-  }
-
-  @override
-  Future<void> dispose() async {}
-}
-
-FaceVisibilityPolicy policy() {
-  final config = AppConfig.fromJson(<String, dynamic>{
-    'version': 1,
-    'crm_base_url': 'https://crm.example.com/',
-    'username': 'device',
-    'password': 'secret',
-  });
-  return FaceVisibilityPolicy(thresholds: config.thresholds);
-}
-
 void main() {
-  test('FACE OK ketika wajah, mata, dan no mask', () async {
-    final classifier = FakeMaskClassifier(MaskLabel.noMask);
+  test('FACE DETECTED dan box ketika wajah terdeteksi', () async {
     final monitor = FaceMonitor(
       camera: FakeCamera(),
       detector: FakeDetector(),
-      maskClassifier: classifier,
-      policy: policy(),
       interval: const Duration(milliseconds: 10),
     );
     addTearDown(monitor.dispose);
@@ -130,18 +101,15 @@ void main() {
     monitor.start();
     await Future<void>.delayed(const Duration(milliseconds: 40));
 
-    expect(monitor.state.status, LiveFaceStatus.ok);
+    expect(monitor.state.status, LiveFaceStatus.detected);
     expect(monitor.state.box, isNotNull);
     monitor.stop();
   });
 
-  test('FACE COVERED ketika masker terdeteksi', () async {
-    final classifier = FakeMaskClassifier(MaskLabel.maskOn);
+  test('NO FACE ketika wajah tidak terdeteksi', () async {
     final monitor = FaceMonitor(
       camera: FakeCamera(),
-      detector: FakeDetector(),
-      maskClassifier: classifier,
-      policy: policy(),
+      detector: FakeDetector(faceDetected: false),
       interval: const Duration(milliseconds: 10),
     );
     addTearDown(monitor.dispose);
@@ -149,8 +117,24 @@ void main() {
     monitor.start();
     await Future<void>.delayed(const Duration(milliseconds: 40));
 
-    expect(monitor.state.status, LiveFaceStatus.covered);
-    expect(monitor.state.decision, GateDecision.fail);
+    expect(monitor.state.status, LiveFaceStatus.noFace);
+    expect(monitor.state.box, isNull);
     monitor.stop();
+  });
+
+  test('stop mengembalikan state ke NO FACE', () async {
+    final monitor = FaceMonitor(
+      camera: FakeCamera(),
+      detector: FakeDetector(),
+      interval: const Duration(milliseconds: 10),
+    );
+    addTearDown(monitor.dispose);
+
+    monitor.start();
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    monitor.stop();
+
+    expect(monitor.state.status, LiveFaceStatus.noFace);
+    expect(monitor.state.box, isNull);
   });
 }

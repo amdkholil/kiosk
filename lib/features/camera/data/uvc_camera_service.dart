@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
@@ -38,7 +36,7 @@ class UvcCameraService implements CameraService {
   bool get isReady => _ready;
 
   @override
-  bool get previewMirrored => Platform.isLinux;
+  bool get previewMirrored => _camera.previewTransform.flipHorizontal;
 
   @override
   String? get errorMessage => _errorMessage;
@@ -172,7 +170,7 @@ class UvcCameraService implements CameraService {
     if (!_ready || _textureId == null || !_camera.isPreviewing) {
       return null;
     }
-    final frame = _camera.copyLatestFrame();
+    final frame = _camera.copyLatestFrameTransformed(_camera.previewTransform);
     if (frame == null) {
       return null;
     }

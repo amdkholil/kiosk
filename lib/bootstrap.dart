@@ -76,12 +76,7 @@ class KioskServices {
       detector: faceDetector,
       maskClassifier: maskClassifier,
     );
-    faceMonitor = FaceMonitor(
-      camera: cameraService,
-      detector: faceDetector,
-      maskClassifier: maskClassifier,
-      policy: policy,
-    );
+    faceMonitor = FaceMonitor(camera: cameraService, detector: faceDetector);
     audio = KioskAudio();
     media = MediaCubit(items: config.welcomeMedia, player: MediaKitPlayer());
   }

@@ -3,6 +3,42 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.1.0] - 2026-12-04
+
+### Added
+
+- Backend kamera UVC `flutter_ffi_uvc` untuk Linux dan Windows, menggantikan
+  `camera`/`camera_windows`.
+- Live face overlay dengan BlazeFace: bounding box wajah dan badge
+  `NO FACE`/`FACE DETECTED`.
+- Pemeriksaan masker saat Check In/Check Out; masker terdeteksi menjadi
+  peringatan yang dapat dicoba ulang atau di-override petugas.
+- Capture foto check-out dan gate validasi yang sama dengan check-in.
+- Warning CRM spesifik untuk visitor `out`, belum divalidasi, validasi level
+  satu belum selesai, kode tidak ditemukan, autentikasi gagal, dan checkout
+  yang diblokir restricted area.
+- Prototipe detector AIZOO face-mask beserta test dan benchmark Windows
+  (belum diaktifkan di pipeline live).
+
+### Changed
+
+- Live overlay tidak lagi menjalankan klasifikasi masker setiap frame; masker
+  hanya diperiksa sekali saat capture.
+- `Mask On` diperlakukan sebagai warning (`0.3`), bukan kegagalan yang selalu
+  memblokir. Wajah tidak terdeteksi atau mata tertutup tetap memblokir.
+- Deteksi wajah memakai letterbox agar rasio wajah tidak terdistorsi, memilih
+  wajah terbesar, dan mengikuti transform preview UVC.
+- Dependensi `camera` dan `camera_windows` dihapus.
+
+### Fixed
+
+- Preview kamera tidak lagi freeze saat wajah terdeteksi.
+- Bounding box wajah lebih sejajar dengan preview dan tidak terbalik karena
+  perbedaan mirror/transform.
+- Checkout tidak lagi menampilkan error generik saat diblokir restricted area.
+- Respons CRM non-200 tidak lagi membuang status/body yang menjelaskan alasan
+  penolakan.
+
 ## [2.0.2] - 2026-12-02
 
 ### Fixed

@@ -100,6 +100,21 @@ void main() {
     expect(runner.lastInput, hasLength(128 * 128 * 3));
   });
 
+  test('letterbox frame non-persegi dan memetakan box ke frame asli', () async {
+    final runner = FakeRunner(output: outputWithFace());
+    final detector = TfliteFaceDetector(runner: runner);
+    final image = GrayImage.filled(width: 200, height: 100, value: 128);
+
+    final observation = await detector.detect(image);
+
+    expect(runner.lastInput, isNotNull);
+    expect(runner.lastInput!.first, closeTo(-1.0, 1e-6));
+    final centerOffset = ((32 * 128) + 64) * 3;
+    expect(runner.lastInput![centerOffset], isNot(closeTo(-1.0, 1e-6)));
+    expect(observation.box!.width, closeTo(0.25, 0.02));
+    expect(observation.box!.height, closeTo(0.5, 0.02));
+  });
+
   test('mengembalikan faceDetected false tanpa deteksi', () async {
     final runner = FakeRunner(output: outputWithoutFace());
     final detector = TfliteFaceDetector(runner: runner);

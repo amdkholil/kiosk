@@ -3,8 +3,8 @@ import 'package:rebuild_flutter/features/face/domain/lower_face_classifier.dart'
 
 void main() {
   group('visibilityForMaskLabel', () {
-    test('Mask On memblokir lower face', () {
-      expect(visibilityForMaskLabel(MaskLabel.maskOn), 0.0);
+    test('Mask On memberi peringatan yang dapat di-override', () {
+      expect(visibilityForMaskLabel(MaskLabel.maskOn), 0.3);
     });
 
     test('Mask Incorrect memberi peringatan', () {

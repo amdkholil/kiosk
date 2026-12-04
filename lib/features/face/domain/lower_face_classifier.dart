@@ -19,7 +19,7 @@ class LowerFaceClassification {
   double? get visibility {
     switch (label) {
       case MaskLabel.maskOn:
-        return 0.0;
+        return 0.3;
       case MaskLabel.maskIncorrect:
         return 0.3;
       case MaskLabel.noMask:
@@ -44,7 +44,7 @@ abstract interface class LowerFaceClassifier {
 double? visibilityForMaskLabel(MaskLabel? label) {
   switch (label) {
     case MaskLabel.maskOn:
-      return 0.0;
+      return 0.3;
     case MaskLabel.maskIncorrect:
       return 0.3;
     case MaskLabel.noMask:

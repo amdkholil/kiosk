@@ -320,6 +320,7 @@ void main() {
     verify: (cubit) {
       expect(cubit.phase, KioskPhase.checkinReady);
       expect(cubit.gateResult?.decision, GateDecision.fail);
+      expect(cubit.awaitingOverride, isFalse);
       expect(harness.crm.putCalls, 0);
     },
   );
