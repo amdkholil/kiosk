@@ -168,6 +168,15 @@ class KioskShell extends StatelessWidget {
   }
 
   Widget _videoLayer(MediaState? mediaState) {
+    final image = mediaState?.image;
+    if (image != null) {
+      return Image(
+        key: const Key('home-carousel-image'),
+        image: image,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => const KioskVideoPoster(),
+      );
+    }
     final surface = media?.videoSurface;
     final failed = mediaState?.failed ?? false;
     final poster = mediaState?.poster;

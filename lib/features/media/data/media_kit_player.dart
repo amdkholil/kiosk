@@ -40,6 +40,17 @@ class MediaKitPlayer implements KioskPlayer {
   }
 
   @override
+  Future<void> stop() async {
+    await _player?.stop();
+  }
+
+  @override
+  Future<void> waitUntilCompleted() async {
+    final player = await _ensure();
+    await player.stream.completed.firstWhere((completed) => completed);
+  }
+
+  @override
   Future<void> dispose() async {
     final player = _player;
     _player = null;

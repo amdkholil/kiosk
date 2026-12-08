@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/config/welcome_media_item.dart';
+import 'package:rebuild_flutter/features/media/data/carousel_repository.dart';
 import 'package:rebuild_flutter/features/media/domain/kiosk_player.dart';
 import 'package:rebuild_flutter/features/media/presentation/media_cubit.dart';
 import 'package:rebuild_flutter/features/media/presentation/media_state.dart';
@@ -10,6 +14,7 @@ class FakePlayer implements KioskPlayer {
   int playCalls = 0;
   int pauseCalls = 0;
   int disposeCalls = 0;
+  int stopCalls = 0;
   bool failOpen = false;
 
   @override
@@ -35,28 +40,74 @@ class FakePlayer implements KioskPlayer {
   }
 
   @override
+  Future<void> stop() async {
+    stopCalls++;
+  }
+
+  @override
+  Future<void> waitUntilCompleted() => Completer<void>().future;
+
+  @override
   Future<void> dispose() async {
     disposeCalls++;
   }
 }
 
+class FakeRepository implements CarouselRepository {
+  FakeRepository({this.cached = const <WelcomeMediaItem>[], this.synced});
+
+  final List<WelcomeMediaItem> cached;
+  List<WelcomeMediaItem>? synced;
+  Completer<List<WelcomeMediaItem>>? syncCompleter;
+  int syncCalls = 0;
+
+  @override
+  AppConfig get config => throw UnimplementedError();
+
+  @override
+  Future<void> open() async {}
+
+  @override
+  Future<List<WelcomeMediaItem>> loadCached() async => cached;
+
+  @override
+  Future<List<WelcomeMediaItem>> sync() async {
+    syncCalls++;
+    final completer = syncCompleter;
+    if (completer != null) {
+      return completer.future;
+    }
+    return synced ?? cached;
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
 List<WelcomeMediaItem> items() => const <WelcomeMediaItem>[
-      WelcomeMediaItem(
-        source: 'assets/video/a.mp4',
-        title: 'A',
-        duration: Duration(seconds: 3),
-      ),
-      WelcomeMediaItem(
-        source: 'https://cdn.example.com/b.mp4',
-        title: 'B',
-        duration: Duration(seconds: 3),
-      ),
-      WelcomeMediaItem(
-        source: '/srv/kiosk/c.mp4',
-        title: 'C',
-        duration: Duration(seconds: 3),
-      ),
-    ];
+  WelcomeMediaItem(
+    source: 'assets/video/a.mp4',
+    title: 'A',
+    duration: Duration(seconds: 3),
+  ),
+  WelcomeMediaItem(
+    source: 'https://cdn.example.com/b.mp4',
+    title: 'B',
+    duration: Duration(seconds: 3),
+  ),
+  WelcomeMediaItem(
+    source: '/srv/kiosk/c.mp4',
+    title: 'C',
+    duration: Duration(seconds: 3),
+  ),
+];
+
+class _ThrowingRepository extends FakeRepository {
+  @override
+  Future<List<WelcomeMediaItem>> sync() async {
+    throw StateError('offline');
+  }
+}
 
 void main() {
   late FakePlayer player;
@@ -139,6 +190,163 @@ void main() {
     verify: (cubit) {
       expect(cubit.state.count, 0);
       expect(player.opened, isEmpty);
+    },
+  );
+
+  test('untilNextHour menghitung awal jam dinding', () {
+    expect(
+      untilNextHour(DateTime(2026, 12, 8, 10, 30)),
+      const Duration(minutes: 30),
+    );
+    expect(untilNextHour(DateTime(2026, 12, 8, 10)), const Duration(hours: 1));
+  });
+
+  blocTest<MediaCubit, MediaState>(
+    'slide image memakai stop dan tidak membuka player',
+    build: () {
+      player = FakePlayer();
+      return MediaCubit(
+        items: const <WelcomeMediaItem>[
+          WelcomeMediaItem(source: '/tmp/a.png', kind: MediaKind.image),
+        ],
+        player: player,
+      );
+    },
+    act: (cubit) => cubit.start(),
+    verify: (cubit) {
+      expect(cubit.state.kind, MediaKind.image);
+      expect(player.stopCalls, 1);
+      expect(player.opened, isEmpty);
+    },
+  );
+
+  blocTest<MediaCubit, MediaState>(
+    'memakai cache lokal lebih dulu',
+    build: () {
+      player = FakePlayer();
+      return MediaCubit(
+        items: items(),
+        player: player,
+        repository: FakeRepository(
+          cached: const <WelcomeMediaItem>[
+            WelcomeMediaItem(source: '/tmp/cache.png', kind: MediaKind.image),
+          ],
+        ),
+      );
+    },
+    act: (cubit) => cubit.start(),
+    verify: (cubit) {
+      expect(cubit.state.items.single.source, '/tmp/cache.png');
+      expect(cubit.state.kind, MediaKind.image);
+    },
+  );
+
+  blocTest<MediaCubit, MediaState>(
+    'hasil sync menggantikan fallback config',
+    build: () {
+      player = FakePlayer();
+      return MediaCubit(
+        items: items(),
+        player: player,
+        repository: FakeRepository(
+          synced: const <WelcomeMediaItem>[
+            WelcomeMediaItem(source: '/tmp/sync.png', kind: MediaKind.image),
+          ],
+        ),
+      );
+    },
+    act: (cubit) async {
+      await cubit.start();
+      await Future<void>.delayed(Duration.zero);
+    },
+    verify: (cubit) {
+      expect(cubit.state.items.single.source, '/tmp/sync.png');
+    },
+  );
+
+  blocTest<MediaCubit, MediaState>(
+    'sync mempertahankan slide aktif yang masih ada',
+    build: () {
+      player = FakePlayer();
+      final repository = FakeRepository(
+        cached: const <WelcomeMediaItem>[
+          WelcomeMediaItem(source: '/tmp/a.png', kind: MediaKind.image),
+          WelcomeMediaItem(source: '/tmp/b.png', kind: MediaKind.image),
+        ],
+      )..syncCompleter = Completer<List<WelcomeMediaItem>>();
+      return MediaCubit(
+        items: const <WelcomeMediaItem>[],
+        player: player,
+        repository: repository,
+      );
+    },
+    act: (cubit) async {
+      await cubit.start();
+      await cubit.next();
+      final repository = cubit.repository! as FakeRepository;
+      repository.syncCompleter!.complete(const <WelcomeMediaItem>[
+        WelcomeMediaItem(source: '/tmp/a.png', kind: MediaKind.image),
+        WelcomeMediaItem(source: '/tmp/b.png', kind: MediaKind.image),
+        WelcomeMediaItem(source: '/tmp/c.png', kind: MediaKind.image),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+    },
+    verify: (cubit) {
+      expect(cubit.state.index, 1);
+      expect(cubit.state.current?.source, '/tmp/b.png');
+      expect(player.stopCalls, 2);
+    },
+  );
+
+  blocTest<MediaCubit, MediaState>(
+    'play setelah sync saat pause membuka slide baru',
+    build: () {
+      player = FakePlayer();
+      final repository = FakeRepository(
+        cached: const <WelcomeMediaItem>[
+          WelcomeMediaItem(source: '/tmp/a.mp4'),
+        ],
+      )..syncCompleter = Completer<List<WelcomeMediaItem>>();
+      return MediaCubit(
+        items: const <WelcomeMediaItem>[],
+        player: player,
+        repository: repository,
+      );
+    },
+    act: (cubit) async {
+      await cubit.start();
+      await cubit.pause();
+      final repository = cubit.repository! as FakeRepository;
+      repository.syncCompleter!.complete(const <WelcomeMediaItem>[
+        WelcomeMediaItem(source: '/tmp/b.mp4'),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      await cubit.play();
+    },
+    verify: (cubit) {
+      expect(cubit.state.current?.source, '/tmp/b.mp4');
+      expect(player.opened, <String>['file:///tmp/a.mp4', 'file:///tmp/b.mp4']);
+    },
+  );
+
+  blocTest<MediaCubit, MediaState>(
+    'cache dipertahankan saat sync gagal',
+    build: () {
+      player = FakePlayer();
+      return MediaCubit(
+        items: const <WelcomeMediaItem>[
+          WelcomeMediaItem(source: '/tmp/cache.png', kind: MediaKind.image),
+        ],
+        player: player,
+        repository: _ThrowingRepository(),
+      );
+    },
+    act: (cubit) async {
+      await cubit.start();
+      await Future<void>.delayed(Duration.zero);
+    },
+    verify: (cubit) {
+      expect(cubit.state.items.single.source, '/tmp/cache.png');
     },
   );
 

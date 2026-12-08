@@ -9,5 +9,10 @@ abstract class KioskPlayer {
 
   Future<void> pause();
 
+  Future<void> stop();
+
+  /// Selesai bila media yang sedang diputar mencapai akhir.
+  Future<void> waitUntilCompleted();
+
   Future<void> dispose();
 }

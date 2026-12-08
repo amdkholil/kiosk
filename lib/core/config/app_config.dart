@@ -336,7 +336,6 @@ Map<String, dynamic>? _readMap(Map<String, dynamic> json, String key) {
   throw ConfigException('Field "$key" harus berupa objek');
 }
 
-
 List<WelcomeMediaItem> _readWelcomeMedia(
   Map<String, dynamic> json,
   String legacyPath,
@@ -368,6 +367,12 @@ List<WelcomeMediaItem> _readWelcomeMedia(
         'Field "welcome_media[$index].duration_ms" harus >= 3000',
       );
     }
+    final mediaType = _readOptionalText(map, 'media_type') ?? 'video';
+    if (mediaType != 'image' && mediaType != 'video') {
+      throw ConfigException(
+        'Field "welcome_media[$index].media_type" harus "image" atau "video"',
+      );
+    }
     items.add(
       WelcomeMediaItem(
         source: source,
@@ -375,17 +380,14 @@ List<WelcomeMediaItem> _readWelcomeMedia(
         title: _readOptionalText(map, 'title'),
         subtitle: _readOptionalText(map, 'subtitle'),
         duration: Duration(milliseconds: durationMs),
+        kind: mediaType == 'image' ? MediaKind.image : MediaKind.video,
       ),
     );
   }
   return items;
 }
 
-String _readRequiredText(
-  Map<String, dynamic> json,
-  String key,
-  String field,
-) {
+String _readRequiredText(Map<String, dynamic> json, String key, String field) {
   final value = json[key];
   if (value is String && value.trim().isNotEmpty) {
     return value.trim();

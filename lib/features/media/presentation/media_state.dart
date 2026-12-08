@@ -27,6 +27,18 @@ class MediaState {
 
   String get subtitle => current?.subtitle ?? 'Scan your pass to get started';
 
+  MediaKind get kind => current?.kind ?? MediaKind.video;
+
+  bool get isImage => kind == MediaKind.image;
+
+  ImageProvider? get image {
+    final item = current;
+    if (item == null || item.kind != MediaKind.image) {
+      return null;
+    }
+    return MediaUris.poster(item.source);
+  }
+
   ImageProvider? get poster => MediaUris.poster(current?.poster);
 
   MediaState copyWith({
@@ -53,5 +65,6 @@ class MediaState {
   }
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(items), index, playing, failed);
+  int get hashCode =>
+      Object.hash(Object.hashAll(items), index, playing, failed);
 }

@@ -3,6 +3,39 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.2.0] - 2026-12-08
+
+### Added
+
+- Sinkronisasi carousel idle dari `GET /api/kiosk/carousel` memakai Basic Auth
+  perangkat.
+- Cache carousel di SQLite lokal; layar idle selalu membaca data dari cache,
+  bukan langsung dari respons API.
+- Unduhan media image/video ke storage lokal dengan file sementara dan rename
+  atomik.
+- Sinkronisasi startup dan setiap awal jam dinding.
+- Dukungan slide image (12 detik) dan video (diputar penuh) di carousel idle.
+- Fallback ke `welcome_media` config bila cache masih kosong atau sync gagal.
+- Dokumentasi `docs/carousel.md`.
+
+### Changed
+
+- `MediaCubit` memuat cache lokal lebih dulu dan memperbarui carousel setelah
+  sync selesai tanpa mengulang slide yang masih aktif.
+- `WelcomeMediaItem` mendukung `media_type` image/video; config lama tetap
+  dianggap video.
+- `KioskPlayer` mendapat operasi `stop` dan sinyal selesai putar.
+- Dependency baru: `sqflite_common_ffi`, `sqlite3_flutter_libs`,
+  `path_provider`, dan `path`.
+
+### Fixed
+
+- Carousel tidak kembali memutar media lama setelah sync ketika kiosk sedang
+  pause di layar verifikasi.
+- File media yang hilang diunduh ulang; item yang dihapus dari API dibersihkan
+  dari database dan storage lokal.
+- Cache lama dipertahankan saat API gagal atau mengembalikan daftar kosong.
+
 ## [2.1.1] - 2026-12-04
 
 ### Changed

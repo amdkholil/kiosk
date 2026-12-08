@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
+import 'package:rebuild_flutter/core/config/welcome_media_item.dart';
 
-Map<String, dynamic> _base({
-  Map<String, dynamic>? extra,
-}) {
+Map<String, dynamic> _base({Map<String, dynamic>? extra}) {
   return <String, dynamic>{
     'version': 1,
     'crm_base_url': 'https://crm.example.com/',
@@ -41,9 +40,7 @@ void main() {
               'subtitle': 'Slide A',
               'duration_ms': 8000,
             },
-            <String, dynamic>{
-              'source': 'https://cdn.example.com/b.mp4',
-            },
+            <String, dynamic>{'source': 'https://cdn.example.com/b.mp4'},
             <String, dynamic>{
               'source': 'file:///D:/kiosk/c.mp4',
               'duration_ms': 5000,
@@ -59,6 +56,46 @@ void main() {
     expect(config.welcomeMedia[1].source, 'https://cdn.example.com/b.mp4');
     expect(config.welcomeMedia[1].duration, const Duration(seconds: 12));
     expect(config.welcomeMedia[2].source, 'file:///D:/kiosk/c.mp4');
+  });
+
+  test('media_type image dan video dipetakan', () {
+    final config = _parse(
+      _base(
+        extra: <String, dynamic>{
+          'welcome_media': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'source': 'assets/images/a.png',
+              'media_type': 'image',
+            },
+            <String, dynamic>{
+              'source': 'assets/video/b.mp4',
+              'media_type': 'video',
+            },
+          ],
+        },
+      ),
+    );
+
+    expect(config.welcomeMedia[0].kind, MediaKind.image);
+    expect(config.welcomeMedia[1].kind, MediaKind.video);
+  });
+
+  test('media_type tidak dikenal ditolak', () {
+    expect(
+      () => _parse(
+        _base(
+          extra: <String, dynamic>{
+            'welcome_media': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'source': 'assets/images/a.png',
+                'media_type': 'gif',
+              },
+            ],
+          },
+        ),
+      ),
+      throwsA(isA<ConfigException>()),
+    );
   });
 
   test('array kosong memakai fallback welcome_video_path', () {
@@ -183,5 +220,4 @@ void main() {
       expect(config.welcomeMedia.first.source, isNotEmpty, reason: path);
     }
   });
-
 }

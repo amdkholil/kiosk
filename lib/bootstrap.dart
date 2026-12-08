@@ -26,6 +26,7 @@ import 'features/face/domain/shadow_mode_recorder.dart';
 import 'features/kiosk/data/crm/crm_api.dart';
 import 'features/kiosk/data/crm/dio_transport.dart';
 import 'features/kiosk/presentation/kiosk_cubit.dart';
+import 'features/media/data/carousel_repository.dart';
 import 'features/media/data/kiosk_audio.dart';
 import 'features/media/data/media_kit_player.dart';
 import 'features/media/presentation/media_cubit.dart';
@@ -78,7 +79,11 @@ class KioskServices {
     );
     faceMonitor = FaceMonitor(camera: cameraService, detector: faceDetector);
     audio = KioskAudio();
-    media = MediaCubit(items: config.welcomeMedia, player: MediaKitPlayer());
+    media = MediaCubit(
+      items: config.welcomeMedia,
+      player: MediaKitPlayer(),
+      repository: CarouselRepository(config: config, transport: transport),
+    );
   }
 
   final AppConfig config;

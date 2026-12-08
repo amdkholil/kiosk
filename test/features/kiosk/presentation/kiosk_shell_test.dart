@@ -36,6 +36,12 @@ class _NoopPlayer implements KioskPlayer {
   Future<void> pause() async {}
 
   @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> waitUntilCompleted() async {}
+
+  @override
   Future<void> dispose() async {}
 }
 
@@ -567,6 +573,30 @@ void main() {
     expect(find.text('Slide A'), findsOneWidget);
     expect(find.byKey(const Key('home-slide-dots')), findsOneWidget);
     expect(find.byKey(const Key('home-slide-dot-1')), findsOneWidget);
+  });
+
+  testWidgets('media image carousel tampil sebagai image', (tester) async {
+    final controller = buildController();
+    addTearDown(controller.close);
+    final media = MediaCubit(
+      items: const <WelcomeMediaItem>[
+        WelcomeMediaItem(
+          source: '/tmp/carousel-image.png',
+          title: 'Image Slide',
+          kind: MediaKind.image,
+        ),
+      ],
+      player: _NoopPlayer(),
+    );
+    addTearDown(media.close);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KioskShell(cubit: controller, media: media)),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('home-carousel-image')), findsOneWidget);
+    expect(find.text('Image Slide'), findsOneWidget);
   });
 
   testWidgets('Cancel di verifikasi kembali ke idle dan membersihkan data', (
