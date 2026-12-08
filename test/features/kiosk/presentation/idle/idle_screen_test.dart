@@ -5,11 +5,19 @@ import 'package:rebuild_flutter/features/kiosk/presentation/idle/idle_screen.dar
 
 final DateTime _fixedNow = DateTime(2026, 12, 2, 9, 41);
 
-Widget _host({int mediaCount = 1, bool ticker = true}) {
+Widget _host({
+  int mediaCount = 1,
+  bool ticker = true,
+  VoidCallback? onOpenConfig,
+}) {
   return MaterialApp(
     home: TickerMode(
       enabled: ticker,
-      child: IdleScreen(mediaCount: mediaCount, now: _fixedNow),
+      child: IdleScreen(
+        mediaCount: mediaCount,
+        now: _fixedNow,
+        onOpenConfig: onOpenConfig,
+      ),
     ),
   );
 }
@@ -26,8 +34,8 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: 'AREA31 Kiosk',
       packageName: 'id.area31.kiosk',
-      version: '2.3.0',
-      buildNumber: '7',
+      version: '2.4.0',
+      buildNumber: '8',
       buildSignature: '',
     );
   });
@@ -82,5 +90,18 @@ void main() {
     await tester.pumpWidget(_host(ticker: false));
     await tester.pump();
     expect(tester.binding.transientCallbackCount, 0);
+  });
+  testWidgets('tap jam 10x membuka halaman config', (tester) async {
+    var opens = 0;
+    await tester.binding.setSurfaceSize(const Size(768, 1366));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(onOpenConfig: () => opens++));
+    await tester.pump();
+
+    for (var index = 0; index < 10; index++) {
+      await tester.tap(find.byKey(const Key('secret-tap-detector')));
+    }
+
+    expect(opens, 1);
   });
 }

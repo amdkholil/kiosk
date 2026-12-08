@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/widgets/secret_tap_detector.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../media/presentation/kiosk_video.dart';
 
@@ -21,6 +22,7 @@ class IdleScreen extends StatelessWidget {
     this.mediaSubtitle = 'Scan your pass to get started',
     this.now,
     this.embedded = false,
+    this.onOpenConfig,
   });
 
   final VoidCallback? onClose;
@@ -32,6 +34,7 @@ class IdleScreen extends StatelessWidget {
   final String mediaSubtitle;
   final DateTime? now;
   final bool embedded;
+  final VoidCallback? onOpenConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +47,15 @@ class IdleScreen extends StatelessWidget {
           height: 90,
           child: _HeaderLogo(),
         ),
-        Positioned(left: 220, top: 30, width: 508, child: _Clock(now: now)),
+        Positioned(
+          left: 220,
+          top: 30,
+          width: 508,
+          child: SecretTapDetector(
+            onUnlock: onOpenConfig ?? () {},
+            child: _Clock(now: now),
+          ),
+        ),
         Positioned(
           left: KioskSpacing.page,
           top: 126,

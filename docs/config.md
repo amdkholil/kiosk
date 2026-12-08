@@ -78,6 +78,32 @@ Kiosk membuka port dengan konfigurasi 8 data bit, no parity, 1 stop bit, dan
 tanpa flow control. Scanner harus mengirim akhiran CR dan/atau LF setelah kode
 QR. Jika `scanner_port` kosong atau `null`, kiosk memakai input HID/keyboard.
 
+## Halaman config di perangkat
+
+Operator dapat membuka halaman konfigurasi dari layar idle dengan menap jam
+10 kali. Jeda antar tap maksimal 400 ms; jika lebih lama, hitungan diulang.
+Halaman ini berdiri sendiri, bukan modal. Setelah simpan berhasil, tombol
+**Restart Now** tersedia untuk menjalankan ulang aplikasi.
+
+Saat halaman config terbuka, scanner dan video carousel dijeda, lalu aktif
+kembali setelah halaman ditutup.
+
+Config hasil edit disimpan di:
+
+```text
+Windows: %LOCALAPPDATA%\AREA31 Kiosk\kiosk_config.json
+Linux:   <application support>/AREA31 Kiosk/kiosk_config.json
+```
+
+Urutan pembacaan:
+
+```text
+KIOSK_CONFIG -> config user -> config working directory/exe
+```
+
+Upgrade installer tetap menulis seed di `config/kiosk_config.json`, tetapi
+config user yang sudah ada tetap dipakai karena prioritasnya lebih tinggi.
+
 ## Kamera Linux
 
 Linux memakai kamera UVC asli secara default. Agar user kiosk dapat membuka

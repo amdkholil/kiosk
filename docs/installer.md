@@ -105,6 +105,8 @@ bukan kredensial asli.
 
 - `config/kiosk_config.json` disimpan **plaintext** karena aplikasi membacanya
   langsung dari disk. Batasi akses user kiosk dan jangan membagikan file ini.
+- Edit dari halaman config disimpan ke `%LOCALAPPDATA%\AREA31 Kiosk\kiosk_config.json`
+  agar tidak memerlukan hak administrator dan tidak tertimpa upgrade.
 - Folder `Program Files` hanya bisa diedit dengan hak administrator.
 - Installer belum ditandatangani (code signing). Windows SmartScreen dapat
   menampilkan peringatan; pilih **More info → Run anyway** hanya untuk file yang

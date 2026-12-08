@@ -27,17 +27,6 @@ KioskStateMachine machineIn(KioskPhase target) {
         ..handle(KioskEvent.verifySucceededCheckin)
         ..handle(KioskEvent.checkinRequested)
         ..handle(KioskEvent.captureCompleted);
-    case KioskPhase.checkoutCapturing:
-      machine
-        ..handle(KioskEvent.qrScanned)
-        ..handle(KioskEvent.verifySucceededCheckout)
-        ..handle(KioskEvent.checkoutRequested);
-    case KioskPhase.checkoutValidating:
-      machine
-        ..handle(KioskEvent.qrScanned)
-        ..handle(KioskEvent.verifySucceededCheckout)
-        ..handle(KioskEvent.checkoutRequested)
-        ..handle(KioskEvent.captureCompleted);
     case KioskPhase.submitting:
       machine
         ..handle(KioskEvent.qrScanned)
@@ -94,20 +83,9 @@ void main() {
     final machine = machineIn(KioskPhase.checkoutReady);
 
     expect(machine.handle(KioskEvent.checkoutRequested), isTrue);
-    expect(machine.phase, KioskPhase.checkoutCapturing);
-    expect(machine.handle(KioskEvent.captureCompleted), isTrue);
-    expect(machine.phase, KioskPhase.checkoutValidating);
-    expect(machine.handle(KioskEvent.validationPassed), isTrue);
     expect(machine.phase, KioskPhase.submitting);
     expect(machine.handle(KioskEvent.submitSucceeded), isTrue);
     expect(machine.phase, KioskPhase.success);
-  });
-
-  test('gate checkout gagal kembali ke checkoutReady', () {
-    final machine = machineIn(KioskPhase.checkoutValidating);
-
-    expect(machine.handle(KioskEvent.validationFailed), isTrue);
-    expect(machine.phase, KioskPhase.checkoutReady);
   });
 
   test('event tidak valid ditolak tanpa mengubah state', () {
@@ -149,7 +127,7 @@ void main() {
         KioskEvent.resetToIdle: KioskPhase.idle,
       },
       KioskPhase.checkoutReady: <KioskEvent, KioskPhase>{
-        KioskEvent.checkoutRequested: KioskPhase.checkoutCapturing,
+        KioskEvent.checkoutRequested: KioskPhase.submitting,
         KioskEvent.resetToIdle: KioskPhase.idle,
       },
       KioskPhase.capturing: <KioskEvent, KioskPhase>{
@@ -162,19 +140,6 @@ void main() {
         KioskEvent.overrideRequested: KioskPhase.submitting,
         KioskEvent.validationWarned: KioskPhase.validating,
         KioskEvent.validationFailed: KioskPhase.checkinReady,
-        KioskEvent.captureFailed: KioskPhase.error,
-        KioskEvent.resetToIdle: KioskPhase.idle,
-      },
-      KioskPhase.checkoutCapturing: <KioskEvent, KioskPhase>{
-        KioskEvent.captureCompleted: KioskPhase.checkoutValidating,
-        KioskEvent.captureFailed: KioskPhase.error,
-        KioskEvent.resetToIdle: KioskPhase.idle,
-      },
-      KioskPhase.checkoutValidating: <KioskEvent, KioskPhase>{
-        KioskEvent.validationPassed: KioskPhase.submitting,
-        KioskEvent.overrideRequested: KioskPhase.submitting,
-        KioskEvent.validationWarned: KioskPhase.checkoutValidating,
-        KioskEvent.validationFailed: KioskPhase.checkoutReady,
         KioskEvent.captureFailed: KioskPhase.error,
         KioskEvent.resetToIdle: KioskPhase.idle,
       },

@@ -5,8 +5,6 @@ enum KioskPhase {
   checkoutReady,
   capturing,
   validating,
-  checkoutCapturing,
-  checkoutValidating,
   submitting,
   success,
   denied,
@@ -56,7 +54,7 @@ class KioskStateMachine {
           KioskEvent.resetToIdle: KioskPhase.idle,
         },
         KioskPhase.checkoutReady: <KioskEvent, KioskPhase>{
-          KioskEvent.checkoutRequested: KioskPhase.checkoutCapturing,
+          KioskEvent.checkoutRequested: KioskPhase.submitting,
           KioskEvent.resetToIdle: KioskPhase.idle,
         },
         KioskPhase.capturing: <KioskEvent, KioskPhase>{
@@ -69,19 +67,6 @@ class KioskStateMachine {
           KioskEvent.overrideRequested: KioskPhase.submitting,
           KioskEvent.validationWarned: KioskPhase.validating,
           KioskEvent.validationFailed: KioskPhase.checkinReady,
-          KioskEvent.captureFailed: KioskPhase.error,
-          KioskEvent.resetToIdle: KioskPhase.idle,
-        },
-        KioskPhase.checkoutCapturing: <KioskEvent, KioskPhase>{
-          KioskEvent.captureCompleted: KioskPhase.checkoutValidating,
-          KioskEvent.captureFailed: KioskPhase.error,
-          KioskEvent.resetToIdle: KioskPhase.idle,
-        },
-        KioskPhase.checkoutValidating: <KioskEvent, KioskPhase>{
-          KioskEvent.validationPassed: KioskPhase.submitting,
-          KioskEvent.overrideRequested: KioskPhase.submitting,
-          KioskEvent.validationWarned: KioskPhase.checkoutValidating,
-          KioskEvent.validationFailed: KioskPhase.checkoutReady,
           KioskEvent.captureFailed: KioskPhase.error,
           KioskEvent.resetToIdle: KioskPhase.idle,
         },

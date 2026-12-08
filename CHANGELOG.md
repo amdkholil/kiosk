@@ -3,6 +3,32 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.4.0] - 2026-12-08
+
+### Added
+
+- Halaman konfigurasi penuh yang dibuka dari idle dengan 10 tap pada jam
+  (jeda maksimal 400 ms).
+- Penyimpanan config ke file user-writable `%LOCALAPPDATA%/AREA31 Kiosk/`,
+  dengan backup dan atomic write.
+- Tombol **Restart Now** setelah konfigurasi berhasil disimpan.
+- Scanner dan video carousel dijeda saat halaman config terbuka.
+
+### Changed
+
+- Check-out langsung mengirim status `out` tanpa foto, deteksi wajah, gate
+  masker, retry, atau override.
+- Fase `checkoutCapturing` dan `checkoutValidating` dihapus; live face overlay
+  tidak aktif di layar Check Out.
+- `CaptureFlow` hanya menangani Check In.
+- Urutan config: `KIOSK_CONFIG` → user config → working directory/exe dir.
+
+### Fixed
+
+- Config hasil edit tidak tertimpa upgrade installer.
+- Spec `visitor-checkin` dan `kiosk-runtime` diselaraskan dengan alur checkout
+  tanpa foto.
+
 ## [2.3.0] - 2026-12-08
 
 ### Added

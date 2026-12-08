@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'core/config/config_store.dart';
 import 'core/ui/theme/app_theme.dart';
 import 'features/camera/domain/camera_service.dart';
 import 'features/face/domain/face_monitor.dart';
@@ -25,6 +26,11 @@ class KioskApp extends StatelessWidget {
     this.faceMonitor,
     this.onCaptureRequested,
     this.onClose,
+    this.configStore,
+    this.configOpen,
+    this.onOpenConfig,
+    this.onCloseConfig,
+    this.onRestart,
   });
 
   final KioskCubit cubit;
@@ -34,6 +40,11 @@ class KioskApp extends StatelessWidget {
   final FaceMonitor? faceMonitor;
   final VoidCallback? onCaptureRequested;
   final VoidCallback? onClose;
+  final ConfigStore? configStore;
+  final ValueNotifier<bool>? configOpen;
+  final VoidCallback? onOpenConfig;
+  final Future<void> Function()? onCloseConfig;
+  final Future<void> Function()? onRestart;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +65,11 @@ class KioskApp extends StatelessWidget {
             faceMonitor: faceMonitor,
             onCaptureRequested: onCaptureRequested,
             onClose: onClose,
+            configStore: configStore,
+            configOpen: configOpen,
+            onOpenConfig: onOpenConfig,
+            onCloseConfig: onCloseConfig,
+            onRestart: onRestart,
           ),
         ),
       ),
@@ -128,9 +144,7 @@ class _KioskAudioListenerState extends State<_KioskAudioListener> {
         );
         break;
       case KioskPhase.checkinReady:
-      case KioskPhase.checkoutReady:
-        if (previous == KioskPhase.validating ||
-            previous == KioskPhase.checkoutValidating) {
+        if (previous == KioskPhase.validating) {
           unawaited(widget.audio.play('assets/audio/noface.mp3'));
         }
         break;

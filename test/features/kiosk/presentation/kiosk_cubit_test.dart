@@ -350,23 +350,18 @@ void main() {
   );
 
   blocTest<KioskCubit, KioskState>(
-    'check-out memicu capture dan mengirim foto baru',
+    'check-out langsung mengirim status tanpa foto',
     build: () => (harness = Harness(detail: checkedInVisitor())).cubit,
     act: (cubit) async {
       await cubit.scan('V-1');
       cubit.requestCheckout();
-      expect(cubit.phase, KioskPhase.checkoutCapturing);
-      expect(harness.crm.putCalls, 0);
-      await cubit.submitCapture(
-        observation: passObservation(),
-        photoBase64: 'new-photo',
-      );
+      await Future<void>.delayed(Duration.zero);
     },
     verify: (cubit) {
       expect(cubit.phase, KioskPhase.success);
       final update = harness.crm.updates.single;
       expect(update.status, 'out');
-      expect(update.photoData, 'new-photo');
+      expect(update.photoData, isNull);
       expect(update.checkinAt, '2026-01-01T09:00:00.000Z');
       expect(update.checkoutAt, endsWith('Z'));
       expect(cubit.lastAction, KioskAction.checkout);
@@ -386,54 +381,12 @@ void main() {
     act: (cubit) async {
       await cubit.scan('V-1');
       cubit.requestCheckout();
-      await cubit.submitCapture(
-        observation: passObservation(),
-        photoBase64: 'new-photo',
-      );
+      await Future<void>.delayed(Duration.zero);
     },
     verify: (cubit) {
       expect(cubit.phase, KioskPhase.error);
       expect(cubit.errorMessage, contains('restricted area'));
       expect(cubit.lastAction, KioskAction.checkout);
-    },
-  );
-
-  blocTest<KioskCubit, KioskState>(
-    'gate check-out gagal kembali ke checkoutReady tanpa mengirim status',
-    build: () => (harness = Harness(detail: checkedInVisitor())).cubit,
-    act: (cubit) async {
-      await cubit.scan('V-1');
-      cubit.requestCheckout();
-      await cubit.submitCapture(
-        observation: const FaceObservation(faceDetected: false),
-        photoBase64: 'new-photo',
-      );
-    },
-    verify: (cubit) {
-      expect(cubit.phase, KioskPhase.checkoutReady);
-      expect(harness.crm.putCalls, 0);
-    },
-  );
-
-  blocTest<KioskCubit, KioskState>(
-    'peringatan check-out dapat di-override dengan foto baru',
-    build: () => (harness = Harness(detail: checkedInVisitor())).cubit,
-    act: (cubit) async {
-      await cubit.scan('V-1');
-      cubit.requestCheckout();
-      await cubit.submitCapture(
-        observation: warnObservation(),
-        photoBase64: 'new-photo',
-      );
-      expect(cubit.phase, KioskPhase.checkoutValidating);
-      expect(cubit.awaitingOverride, isTrue);
-      expect(harness.crm.putCalls, 0);
-      await cubit.overrideAndSubmit();
-    },
-    verify: (cubit) {
-      expect(cubit.phase, KioskPhase.success);
-      expect(harness.crm.updates.single.photoData, 'new-photo');
-      expect(harness.recorder.records.last.overridden, isTrue);
     },
   );
 

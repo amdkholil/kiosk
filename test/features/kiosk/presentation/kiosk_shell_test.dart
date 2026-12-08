@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rebuild_flutter/core/async/cancellation.dart';
 import 'package:rebuild_flutter/core/clock/clock.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
+import 'package:rebuild_flutter/core/config/config_store.dart';
 import 'package:rebuild_flutter/core/logging/redacting_logger.dart';
 import 'package:rebuild_flutter/features/kiosk/data/crm/crm_client.dart';
 import 'package:rebuild_flutter/features/kiosk/domain/kiosk_state_machine.dart';
@@ -111,6 +112,23 @@ class _ConfigurableCrm implements CrmClient {
     StatusUpdate update, {
     CancellationToken? cancelToken,
   }) async {}
+}
+
+class _FakeConfigStore implements ConfigStore {
+  @override
+  String get writePath => '/tmp/kiosk_config.json';
+
+  @override
+  Map<String, dynamic> loadMap() => <String, dynamic>{
+    'version': 1,
+    'crm_base_url': 'https://crm.example.com/',
+  };
+
+  @override
+  AppConfig load() => AppConfig.fromJson(loadMap());
+
+  @override
+  Future<void> save(Map<String, dynamic> patch) async {}
 }
 
 KioskCubit buildController({
@@ -297,7 +315,7 @@ void main() {
     expect(captures, 1);
   });
 
-  testWidgets('check-out memicu capture otomatis', (tester) async {
+  testWidgets('check-out langsung selesai tanpa capture', (tester) async {
     final detail = VisitorDetail.fromJson(<String, dynamic>{
       'nomorvisit': 'V-1',
       'status': 'in',
@@ -324,10 +342,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('primary-action')));
     await tester.pump();
-    expect(controller.phase, KioskPhase.checkoutCapturing);
+    await tester.pump(const Duration(milliseconds: 50));
 
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(captures, 1);
+    expect(controller.phase, KioskPhase.success);
+    expect(captures, 0);
+    expect(find.text('CHECK-OUT COMPLETE'), findsOneWidget);
   });
 
   testWidgets('scan menampilkan data pengunjung dan tombol Check In', (
@@ -591,7 +610,9 @@ void main() {
     addTearDown(media.close);
 
     await tester.pumpWidget(
-      MaterialApp(home: KioskShell(cubit: controller, media: media)),
+      MaterialApp(
+        home: KioskShell(cubit: controller, media: media),
+      ),
     );
     await tester.pump();
 
@@ -618,5 +639,39 @@ void main() {
     expect(find.byType(VerifyScreen), findsNothing);
     expect(controller.visitor, isNull);
     expect(controller.phase, KioskPhase.idle);
+  });
+  testWidgets('tap jam 10x membuka halaman config penuh', (tester) async {
+    final controller = buildController();
+    addTearDown(controller.close);
+    var opened = 0;
+    var closed = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KioskShell(
+          cubit: controller,
+          configStore: _FakeConfigStore(),
+          onOpenConfig: () => opened++,
+          onCloseConfig: () async {
+            closed++;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    for (var index = 0; index < 10; index++) {
+      await tester.tap(find.byKey(const Key('secret-tap-detector')));
+    }
+    await tester.pumpAndSettle();
+
+    expect(opened, 1);
+    expect(find.byKey(const Key('config-crm_base_url')), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+
+    await tester.tap(find.text('Kembali'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(closed, 1);
   });
 }

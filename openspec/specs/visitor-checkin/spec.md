@@ -65,32 +65,32 @@ Ketika pengunjung memilih Check In, kiosk SHALL masuk ke fase pengambilan foto d
 
 ### Requirement: Check-out mengirim status tanpa capture baru
 
-Check Out SHALL masuk ke fase capture, mengambil satu foto baru, menjalankan gate visibilitas wajah, lalu mengirim status `out` dengan foto baru, `checkin_at` lama, dan `checkout_at` waktu UTC saat ini.
+Check Out SHALL langsung mengirim status `out` tanpa mengambil foto baru dan tanpa menjalankan gate visibilitas wajah, dengan `photo_data` kosong, `checkin_at` lama, dan `checkout_at` waktu UTC saat ini. Setelah berhasil, kiosk SHALL menampilkan layar sukses check-out lalu kembali ke idle.
 
 #### Scenario: Check Out berhasil
 
-- **WHEN** pengunjung yang berstatus `in` menekan tombol Check Out dan foto baru lulus gate
-- **THEN** kiosk mengirim status `out` dengan `photo_data` base64 foto baru, `checkin_at` lama, dan `checkout_at` baru
+- **WHEN** pengunjung yang berstatus `in` menekan tombol Check Out
+- **THEN** kiosk mengirim status `out` tanpa foto, dengan `checkin_at` lama dan `checkout_at` baru
 
-#### Scenario: Check Out memicu capture
+#### Scenario: Check Out tidak memicu capture
 
 - **WHEN** pengunjung menekan tombol Check Out
-- **THEN** kiosk menampilkan preview kamera, mengambil tepat satu foto setelah sekitar 350 ms, lalu masuk ke validasi gate
+- **THEN** kiosk tidak menampilkan capture foto dan tidak menjalankan validasi wajah
 
-#### Scenario: Gate checkout gagal
+#### Scenario: Check Out gagal
 
-- **WHEN** foto checkout dinyatakan gagal dan tidak ada override
-- **THEN** kiosk tidak mengirim status ke CRM dan kembali ke layar Check Out
+- **WHEN** pengiriman status `out` gagal
+- **THEN** kiosk menampilkan error dan tidak mengulang capture foto
 
-#### Scenario: Gate checkout memberi peringatan
+#### Scenario: Tidak ada retry atau override checkout
 
-- **WHEN** foto checkout dinyatakan peringatan
-- **THEN** kiosk menampilkan umpan balik, tombol coba lagi, dan tombol override tanpa mengirim status
+- **WHEN** pengunjung menekan Check Out
+- **THEN** kiosk tidak menampilkan alur retry foto, override gate wajah, atau validasi masker
 
-#### Scenario: Override checkout
+#### Scenario: Check-in tetap memakai foto dan gate
 
-- **WHEN** petugas memilih override pada peringatan checkout
-- **THEN** kiosk mengirim status `out` dengan foto baru yang sudah diambil
+- **WHEN** pengunjung menekan Check In
+- **THEN** kiosk tetap mengambil foto, menjalankan deteksi wajah dan masker, lalu memakai gate sebagai keputusan akhir
 
 ### Requirement: Check-in mengirim status dan foto setelah gate
 

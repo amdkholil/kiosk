@@ -22,8 +22,7 @@ class CaptureFlow {
   final LowerFaceClassifier? maskClassifier;
 
   Future<void> captureAndSubmit() async {
-    if (cubit.phase != KioskPhase.capturing &&
-        cubit.phase != KioskPhase.checkoutCapturing) {
+    if (cubit.phase != KioskPhase.capturing) {
       return;
     }
     try {

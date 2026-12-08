@@ -147,8 +147,10 @@ class KioskCubit extends Cubit<KioskState> {
           gateResult: null,
           awaitingOverride: false,
           pendingPhotoBase64: null,
+          lastAction: KioskAction.checkout,
         ),
       );
+      unawaited(_submitCheckout(null));
     }
   }
 
@@ -158,7 +160,6 @@ class KioskCubit extends Cubit<KioskState> {
     DateTime? capturedAt,
     double sharpness = 0,
   }) async {
-    final isCheckout = _machine.phase == KioskPhase.checkoutCapturing;
     if (!_machine.handle(KioskEvent.captureCompleted)) {
       return;
     }
@@ -179,11 +180,7 @@ class KioskCubit extends Cubit<KioskState> {
       );
       _machine.handle(KioskEvent.validationPassed);
       _emit(state.copyWith(phase: _machine.phase, gateResult: decision));
-      if (isCheckout) {
-        await _submitCheckout(photoBase64);
-      } else {
-        await _submitCheckin(photoBase64);
-      }
+      await _submitCheckin(photoBase64);
       return;
     }
 
@@ -191,11 +188,7 @@ class KioskCubit extends Cubit<KioskState> {
       case GateDecision.pass:
         _machine.handle(KioskEvent.validationPassed);
         _emit(state.copyWith(phase: _machine.phase, gateResult: decision));
-        if (isCheckout) {
-          await _submitCheckout(photoBase64);
-        } else {
-          await _submitCheckin(photoBase64);
-        }
+        await _submitCheckin(photoBase64);
       case GateDecision.warn:
         _machine.handle(KioskEvent.validationWarned);
         _emit(
@@ -221,17 +214,12 @@ class KioskCubit extends Cubit<KioskState> {
     if (!state.awaitingOverride) {
       return;
     }
-    final isCheckout = phase == KioskPhase.checkoutValidating;
     if (!_machine.handle(KioskEvent.overrideRequested)) {
       return;
     }
     final photo = photoBase64 ?? state.pendingPhotoBase64;
     if (photo == null) {
-      _failSubmission(
-        isCheckout
-            ? 'Foto check-out tidak tersedia'
-            : 'Foto check-in tidak tersedia',
-      );
+      _failSubmission('Foto check-in tidak tersedia');
       return;
     }
     final result = state.gateResult;
@@ -245,16 +233,11 @@ class KioskCubit extends Cubit<KioskState> {
       );
     }
     _emit(state.copyWith(phase: _machine.phase, awaitingOverride: false));
-    if (isCheckout) {
-      await _submitCheckout(photo);
-    } else {
-      await _submitCheckin(photo);
-    }
+    await _submitCheckin(photo);
   }
 
   void retryCapture() {
-    if (phase != KioskPhase.validating &&
-        phase != KioskPhase.checkoutValidating) {
+    if (phase != KioskPhase.validating) {
       return;
     }
     gate.clear();
@@ -294,7 +277,7 @@ class KioskCubit extends Cubit<KioskState> {
     await _submit(update, KioskAction.checkin);
   }
 
-  Future<void> _submitCheckout(String photoBase64) async {
+  Future<void> _submitCheckout(String? photoBase64) async {
     final detail = state.visitor;
     if (detail == null) {
       _failSubmission('Visitor data is not available');

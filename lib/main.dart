@@ -9,20 +9,22 @@ import 'app.dart';
 import 'bootstrap.dart';
 import 'core/ui/theme/design_tokens.dart';
 import 'core/config/app_config.dart';
+import 'core/config/config_locator.dart';
+import 'core/config/config_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await windowManager.ensureInitialized();
 
-  const configPath = String.fromEnvironment(
-    'KIOSK_CONFIG',
-    defaultValue: 'config/kiosk_config.json',
-  );
-  final resolvedConfigPath = _resolveConfigPath(configPath);
+  const explicitConfigPath = String.fromEnvironment('KIOSK_CONFIG');
+  final locator = ConfigLocator(explicitPath: explicitConfigPath);
+  final readPath = await locator.resolveReadPath();
+  final writePath = await locator.resolveWritePath();
+  final store = JsonConfigStore(readPath: readPath, writePath: writePath);
   final AppConfig config;
   try {
-    config = AppConfig.loadFromFile(resolvedConfigPath);
+    config = AppConfig.loadFromFile(readPath);
   } on ConfigException catch (error) {
     runApp(ConfigErrorApp(message: error.message));
     return;
@@ -62,7 +64,7 @@ Future<void> main() async {
     await _ensureFullscreen();
   }
 
-  runApp(bootstrapKiosk(config));
+  runApp(bootstrapKiosk(config, configStore: store));
 
   if (config.fullscreen) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -83,30 +85,6 @@ Future<void> main() async {
     });
   }
 }
-
-/// Cari file konfigurasi relatif terhadap working directory, lalu folder exe.
-///
-/// Saat aplikasi Windows dijalankan lewat shortcut, working directory bisa
-/// berbeda dari folder aplikasi. Fallback ini membuat `config/kiosk_config.json`
-/// tetap ditemukan di samping `rebuild_flutter.exe`.
-String _resolveConfigPath(String path) {
-  if (File(path).existsSync()) {
-    return path;
-  }
-  if (File(path).isAbsolute) {
-    return path;
-  }
-  final exeDir = File(Platform.resolvedExecutable).parent;
-  final candidate = File(
-    '${exeDir.path}${Platform.pathSeparator}'
-    '${path.replaceAll('/', Platform.pathSeparator)}',
-  );
-  if (candidate.existsSync()) {
-    return candidate.path;
-  }
-  return path;
-}
-
 
 /// Terapkan fullscreen secara idempoten. Windows kadang mengabaikan
 /// `setFullScreen` bila dipanggil sebelum window benar-benar tampil/fokus,

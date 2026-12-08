@@ -272,24 +272,29 @@ Build Linux SHALL menyertakan `assets/icon.png` di `data/flutter_assets/assets/i
 - **WHEN** `assets/icon.png` tidak dideklarasikan sebagai asset Flutter
 - **THEN** file tidak tersedia di bundle dan requirement ini tidak terpenuhi
 
-### Requirement: Capture otomatis saat check-out
+### Requirement: Check-out tanpa capture otomatis
 
-Setelah Check Out, kiosk SHALL mengambil tepat satu foto JPEG setelah sekitar 350 ms, mengonversinya ke grayscale, menjalankan deteksi wajah, lalu menyerahkan hasilnya ke validasi gate sebelum mengirim status ke CRM.
+Setelah Check Out, kiosk SHALL langsung mengirim status ke CRM tanpa mengambil foto, tanpa mengonversi frame, dan tanpa menjalankan deteksi atau validasi wajah.
 
-#### Scenario: Capture checkout berhasil
+#### Scenario: Check-out berhasil
 
-- **WHEN** fase capture checkout dimulai
-- **THEN** kiosk mengambil satu foto, mengonversinya ke grayscale, mendeteksi wajah, dan masuk ke validasi
+- **WHEN** pengunjung menekan Check Out
+- **THEN** kiosk langsung mengirim status `out` dan tidak memicu capture kamera
 
-#### Scenario: Capture checkout tidak diulang otomatis
+#### Scenario: Kamera tidak tersedia saat check-out
 
-- **WHEN** pengunjung tidak menekan Check Out lagi setelah capture pertama
-- **THEN** kiosk tidak mengambil foto tambahan
+- **WHEN** kamera gagal atau belum siap dan pengunjung menekan Check Out
+- **THEN** kiosk tetap mengirim status `out` karena check-out tidak membutuhkan foto
 
-#### Scenario: Capture checkout gagal
+#### Scenario: Live face overlay tidak aktif saat Check Out
 
-- **WHEN** kamera atau detektor gagal saat capture checkout
-- **THEN** kiosk menampilkan layar error dan tidak mengirim status ke CRM
+- **WHEN** layar Check Out ditampilkan
+- **THEN** kiosk tidak menampilkan badge wajah live atau bounding box live
+
+#### Scenario: Alur capture hanya untuk Check In
+
+- **WHEN** kiosk berada di fase capture
+- **THEN** alur capture tersebut hanya berasal dari Check In dan tidak dipakai untuk Check Out
 
 ### Requirement: Pemilihan mode kamera Linux
 

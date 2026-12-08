@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform, exit;
+import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'app.dart';
 import 'core/clock/clock.dart';
 import 'core/config/app_config.dart';
+import 'core/config/config_store.dart';
 import 'core/logging/redacting_logger.dart';
 import 'features/camera/data/demo_camera_service.dart';
 import 'features/camera/data/uvc_camera_service.dart';
@@ -37,7 +38,7 @@ import 'features/media/presentation/media_cubit.dart';
 /// Widget tree tidak membuat service sendiri; ia hanya menerima [KioskServices]
 /// yang sudah siap dipakai.
 class KioskServices {
-  KioskServices(this.config) {
+  KioskServices(this.config, {this.configStore}) {
     final transport = DioTransport(connectTimeout: config.requestTimeout);
     final crmApi = CrmApi(config: config, transport: transport);
     final policy = FaceVisibilityPolicy(thresholds: config.thresholds);
@@ -88,6 +89,8 @@ class KioskServices {
   }
 
   final AppConfig config;
+  final ConfigStore? configStore;
+  final ValueNotifier<bool> configOpen = ValueNotifier<bool>(false);
   late final KioskCubit cubit;
   late final CameraService cameraService;
   late final FaceLandmarkDetector faceDetector;
@@ -131,11 +134,32 @@ class KioskServices {
     unawaited(captureFlow.captureAndSubmit());
   }
 
+  void openConfig() {
+    configOpen.value = true;
+    unawaited(media.pause());
+    _serialSubscription?.pause();
+    final serial = _serialInput;
+    if (serial != null) {
+      unawaited(serial.stop());
+    }
+  }
+
+  Future<void> closeConfig() async {
+    configOpen.value = false;
+    await media.play();
+    final serial = _serialInput;
+    if (serial != null) {
+      await _startSerial(serial);
+    }
+    _serialSubscription?.resume();
+  }
+
   void close() {
     exit(0);
   }
 
   Future<void> dispose() async {
+    configOpen.dispose();
     await _serialSubscription?.cancel();
     _serialSubscription = null;
     await _serialInput?.dispose();
@@ -156,9 +180,10 @@ class KioskServices {
 /// Entry widget yang memiliki lifecycle service lalu menyerahkan widget tree
 /// ke [KioskApp].
 class KioskRoot extends StatefulWidget {
-  const KioskRoot({super.key, required this.config});
+  const KioskRoot({super.key, required this.config, this.configStore});
 
   final AppConfig config;
+  final ConfigStore? configStore;
 
   @override
   State<KioskRoot> createState() => _KioskRootState();
@@ -170,7 +195,8 @@ class _KioskRootState extends State<KioskRoot> {
   @override
   void initState() {
     super.initState();
-    _services = KioskServices(widget.config)..start();
+    _services = KioskServices(widget.config, configStore: widget.configStore)
+      ..start();
   }
 
   @override
@@ -188,7 +214,26 @@ class _KioskRootState extends State<KioskRoot> {
     faceMonitor: _services.faceMonitor,
     onCaptureRequested: _services.capture,
     onClose: _services.close,
+    configStore: _services.configStore,
+    configOpen: _services.configOpen,
+    onOpenConfig: _services.openConfig,
+    onCloseConfig: _services.closeConfig,
+    onRestart: _restartApp,
   );
+  Future<void> _restartApp() async {
+    try {
+      final executable = File(Platform.resolvedExecutable);
+      await Process.start(
+        Platform.resolvedExecutable,
+        const <String>[],
+        workingDirectory: executable.parent.path,
+        mode: ProcessStartMode.detached,
+      );
+    } catch (error) {
+      debugPrint('Gagal menjalankan ulang aplikasi: $error');
+    }
+    exit(0);
+  }
 }
 
 /// Log transisi fase saat debug; tidak mencatat data pengunjung.
@@ -206,9 +251,9 @@ class KioskBlocObserver extends BlocObserver {
   }
 }
 
-Widget bootstrapKiosk(AppConfig config) {
+Widget bootstrapKiosk(AppConfig config, {ConfigStore? configStore}) {
   if (kDebugMode) {
     Bloc.observer = const KioskBlocObserver();
   }
-  return KioskRoot(config: config);
+  return KioskRoot(config: config, configStore: configStore);
 }

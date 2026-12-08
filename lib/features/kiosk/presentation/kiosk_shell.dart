@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/config/config_store.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/widgets/kiosk_modal.dart';
 import '../../camera/domain/camera_service.dart';
@@ -14,6 +15,7 @@ import '../../media/presentation/kiosk_video_player.dart';
 import '../../face/domain/face_monitor.dart';
 import '../domain/kiosk_action.dart';
 import '../domain/kiosk_state_machine.dart';
+import 'config/config_page.dart';
 import 'idle/idle_screen.dart';
 import 'kiosk_cubit.dart';
 import 'kiosk_state.dart';
@@ -34,6 +36,11 @@ class KioskShell extends StatelessWidget {
     this.faceMonitor,
     this.onCaptureRequested,
     this.onClose,
+    this.configStore,
+    this.configOpen,
+    this.onOpenConfig,
+    this.onCloseConfig,
+    this.onRestart,
   });
 
   final KioskCubit cubit;
@@ -42,6 +49,11 @@ class KioskShell extends StatelessWidget {
   final FaceMonitor? faceMonitor;
   final VoidCallback? onCaptureRequested;
   final VoidCallback? onClose;
+  final ConfigStore? configStore;
+  final ValueNotifier<bool>? configOpen;
+  final VoidCallback? onOpenConfig;
+  final Future<void> Function()? onCloseConfig;
+  final Future<void> Function()? onRestart;
 
   @override
   Widget build(BuildContext context) {
@@ -64,19 +76,21 @@ class KioskShell extends StatelessWidget {
             child: Stack(
               children: <Widget>[
                 Positioned.fill(
-                  child: _baseScreen(state, cameraPreview, cameraReady),
+                  child: _baseScreen(
+                    context,
+                    state,
+                    cameraPreview,
+                    cameraReady,
+                  ),
                 ),
                 if (modal != null)
                   Positioned.fill(
                     child: KioskScrim(child: Center(child: modal)),
                   ),
                 if (showHiddenInput)
-                  Positioned(
-                    left: -2,
-                    top: -2,
-                    width: 1,
-                    height: 1,
-                    child: HiddenCodeInput(onSubmit: cubit.scan),
+                  _hiddenInput(
+                    show: !(configOpen?.value ?? false),
+                    onSubmit: cubit.scan,
                   ),
               ],
             ),
@@ -86,7 +100,51 @@ class KioskShell extends StatelessWidget {
     );
   }
 
+  Widget _hiddenInput({
+    required bool show,
+    required Future<void> Function(String) onSubmit,
+  }) {
+    final input = Positioned(
+      left: -2,
+      top: -2,
+      width: 1,
+      height: 1,
+      child: HiddenCodeInput(onSubmit: onSubmit),
+    );
+    final notifier = configOpen;
+    if (notifier == null) {
+      return show ? input : const SizedBox.shrink();
+    }
+    return ValueListenableBuilder<bool>(
+      valueListenable: notifier,
+      builder: (context, open, _) =>
+          show && !open ? input : const SizedBox.shrink(),
+    );
+  }
+
+  void _openConfigPage(BuildContext context) {
+    final store = configStore;
+    if (store == null) {
+      return;
+    }
+    onOpenConfig?.call();
+    final navigator = Navigator.of(context);
+    navigator
+        .push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => ConfigPage(
+              store: store,
+              initialConfig: cubit.config,
+              onClose: () => navigator.pop(),
+              onRestart: onRestart ?? () async {},
+            ),
+          ),
+        )
+        .whenComplete(() => onCloseConfig?.call());
+  }
+
   Widget _baseScreen(
+    BuildContext context,
     KioskState state,
     Widget? cameraPreview,
     bool cameraReady,
@@ -97,30 +155,25 @@ class KioskShell extends StatelessWidget {
           cubit.config.manualEntryEnabled && cubit.config.manualEntryVisible;
       final cubitMedia = media;
       if (cubitMedia == null) {
-        return _buildIdle(null, showVisibleInput);
+        return _buildIdle(context, null, showVisibleInput);
       }
       return BlocBuilder<MediaCubit, MediaState>(
         bloc: cubitMedia,
         builder: (context, mediaState) =>
-            _buildIdle(mediaState, showVisibleInput),
+            _buildIdle(context, mediaState, showVisibleInput),
       );
     }
 
     final isCheckout =
         state.phase == KioskPhase.checkoutReady ||
-        state.phase == KioskPhase.checkoutCapturing ||
-        state.phase == KioskPhase.checkoutValidating ||
         state.lastAction == KioskAction.checkout;
     final showAction =
         state.phase == KioskPhase.checkinReady ||
         state.phase == KioskPhase.checkoutReady;
     final showLiveFace =
         state.phase == KioskPhase.checkinReady ||
-        state.phase == KioskPhase.checkoutReady ||
         state.phase == KioskPhase.capturing ||
-        state.phase == KioskPhase.validating ||
-        state.phase == KioskPhase.checkoutCapturing ||
-        state.phase == KioskPhase.checkoutValidating;
+        state.phase == KioskPhase.validating;
     final verify = VerifyScreen(
       embedded: true,
       visitor: visitor,
@@ -131,9 +184,7 @@ class KioskShell extends StatelessWidget {
       faceMonitor: showLiveFace ? faceMonitor : null,
       hideAction: !showAction,
       onCancel: cubit.reset,
-      overlay:
-          state.phase == KioskPhase.validating ||
-              state.phase == KioskPhase.checkoutValidating
+      overlay: state.phase == KioskPhase.validating
           ? ValidationOverlay(
               result: state.gateResult,
               onRetry: cubit.retryCapture,
@@ -146,14 +197,17 @@ class KioskShell extends StatelessWidget {
           : null,
     );
 
-    if (state.phase == KioskPhase.capturing ||
-        state.phase == KioskPhase.checkoutCapturing) {
+    if (state.phase == KioskPhase.capturing) {
       return _AutoCapture(onCapture: onCaptureRequested, child: verify);
     }
     return verify;
   }
 
-  Widget _buildIdle(MediaState? mediaState, bool showVisibleInput) {
+  Widget _buildIdle(
+    BuildContext context,
+    MediaState? mediaState,
+    bool showVisibleInput,
+  ) {
     return IdleScreen(
       embedded: true,
       video: _videoLayer(mediaState),
@@ -164,6 +218,7 @@ class KioskShell extends StatelessWidget {
       manualInput: showVisibleInput
           ? VisibleCodeInput(onSubmit: cubit.scan)
           : null,
+      onOpenConfig: () => _openConfigPage(context),
     );
   }
 
@@ -231,8 +286,6 @@ class KioskShell extends StatelessWidget {
       case KioskPhase.checkoutReady:
       case KioskPhase.capturing:
       case KioskPhase.validating:
-      case KioskPhase.checkoutCapturing:
-      case KioskPhase.checkoutValidating:
         return null;
     }
   }
