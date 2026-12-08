@@ -51,10 +51,10 @@ void main() {
     await source.dispose();
   });
 
-  test('SerialQrInputSource melaporkan belum tersedia', () async {
-    final source = SerialQrInputSource(portName: 'COM7', baudRate: 9600);
-
-    await expectLater(source.start(), throwsA(isA<UnsupportedError>()));
-    await source.dispose();
+  test('SerialQrDecoder merangkai byte sampai CR/LF', () {
+    final decoder = SerialQrDecoder();
+    expect(decoder.add('ABC'.codeUnits), isEmpty);
+    expect(decoder.add(<int>[13]), <String>['ABC']);
+    expect(decoder.add('X\nY\r\n'.codeUnits), <String>['X', 'Y']);
   });
 }

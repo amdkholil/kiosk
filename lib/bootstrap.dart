@@ -24,6 +24,7 @@ import 'features/face/domain/lower_face_classifier.dart';
 import 'features/face/domain/multi_frame_gate.dart';
 import 'features/face/domain/shadow_mode_recorder.dart';
 import 'features/kiosk/data/crm/crm_api.dart';
+import 'features/kiosk/domain/qr_input_source.dart';
 import 'features/kiosk/data/crm/dio_transport.dart';
 import 'features/kiosk/presentation/kiosk_cubit.dart';
 import 'features/media/data/carousel_repository.dart';
@@ -95,10 +96,35 @@ class KioskServices {
   late final FaceMonitor faceMonitor;
   late final MediaCubit media;
   late final KioskAudio audio;
+  SerialQrInputSource? _serialInput;
+  StreamSubscription<String>? _serialSubscription;
 
   void start() {
     unawaited(media.start());
     unawaited(cameraService.initialize());
+    _startSerialIfConfigured();
+  }
+
+  void _startSerialIfConfigured() {
+    final port = config.scannerPort?.trim();
+    if (port == null || port.isEmpty) {
+      return;
+    }
+    final input = SerialQrInputSource(
+      portName: port,
+      baudRate: config.scannerBaudRate,
+    );
+    _serialInput = input;
+    _serialSubscription = input.codes.listen(cubit.scan);
+    unawaited(_startSerial(input));
+  }
+
+  Future<void> _startSerial(SerialQrInputSource input) async {
+    try {
+      await input.start();
+    } catch (error) {
+      debugPrint('Serial scanner tidak tersedia: $error');
+    }
   }
 
   void capture() {
@@ -110,6 +136,10 @@ class KioskServices {
   }
 
   Future<void> dispose() async {
+    await _serialSubscription?.cancel();
+    _serialSubscription = null;
+    await _serialInput?.dispose();
+    _serialInput = null;
     faceMonitor.dispose();
     await cameraService.dispose();
     await media.close();

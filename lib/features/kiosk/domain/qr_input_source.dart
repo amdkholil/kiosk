@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_libserialport/flutter_libserialport.dart';
 
 abstract class QrInputSource {
   Stream<String> get codes;
@@ -75,6 +78,30 @@ class HidKeyboardQrInputSource implements QrInputSource {
   Future<void> dispose() => _controller.close();
 }
 
+class SerialQrDecoder {
+  final StringBuffer _buffer = StringBuffer();
+
+  List<String> add(List<int> bytes) {
+    final codes = <String>[];
+    for (final byte in bytes) {
+      if (byte == 10 || byte == 13) {
+        final code = _buffer.toString().trim();
+        _buffer.clear();
+        if (code.isNotEmpty) {
+          codes.add(code);
+        }
+        continue;
+      }
+      if (byte >= 32 && byte <= 126) {
+        _buffer.writeCharCode(byte);
+      }
+    }
+    return codes;
+  }
+
+  void clear() => _buffer.clear();
+}
+
 class SerialQrInputSource implements QrInputSource {
   SerialQrInputSource({required this.portName, required this.baudRate});
 
@@ -83,19 +110,64 @@ class SerialQrInputSource implements QrInputSource {
 
   final StreamController<String> _controller =
       StreamController<String>.broadcast();
+  final SerialQrDecoder _decoder = SerialQrDecoder();
+
+  SerialPort? _port;
+  SerialPortReader? _reader;
+  StreamSubscription<Uint8List>? _subscription;
 
   @override
   Stream<String> get codes => _controller.stream;
 
   @override
   Future<void> start() async {
-    throw UnsupportedError(
-      'Mode serial belum tersedia; gunakan scanner mode HID atau tambahkan plugin serial.',
+    if (_port != null) {
+      return;
+    }
+    final port = SerialPort(portName);
+    if (!port.open(mode: SerialPortMode.readWrite)) {
+      port.dispose();
+      throw StateError('Gagal membuka scanner serial $portName');
+    }
+
+    final config = port.config;
+    config
+      ..baudRate = baudRate
+      ..bits = 8
+      ..parity = SerialPortParity.none
+      ..stopBits = 1;
+    config.setFlowControl(SerialPortFlowControl.none);
+    port.config = config;
+
+    final reader = SerialPortReader(port, timeout: 100);
+    _port = port;
+    _reader = reader;
+    _subscription = reader.stream.listen(
+      (bytes) {
+        for (final code in _decoder.add(bytes)) {
+          _controller.add(code);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        // Port dapat terputus; input HID/manual tetap tersedia.
+      },
     );
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    _reader?.close();
+    _reader = null;
+    _decoder.clear();
+    final port = _port;
+    _port = null;
+    if (port != null) {
+      port.close();
+      port.dispose();
+    }
+  }
 
   void emit(String code) {
     if (code.trim().isNotEmpty) {
@@ -103,5 +175,8 @@ class SerialQrInputSource implements QrInputSource {
     }
   }
 
-  Future<void> dispose() => _controller.close();
+  Future<void> dispose() async {
+    await stop();
+    await _controller.close();
+  }
 }

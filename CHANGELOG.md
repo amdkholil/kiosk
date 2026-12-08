@@ -3,6 +3,22 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.3.0] - 2026-12-08
+
+### Added
+
+- Dukungan scanner serial (`scanner_port`) memakai `flutter_libserialport`,
+  dengan konfigurasi 8 data bit, no parity, 1 stop bit, dan tanpa flow control.
+- Input serial otomatis diteruskan ke alur scan idle; scanner harus mengirim
+  akhiran CR dan/atau LF.
+- Dokumentasi konfigurasi scanner serial untuk Windows `COMx` dan Linux
+  `/dev/ttyUSB*`.
+
+### Changed
+
+- Scanner HID tetap menjadi default jika `scanner_port` kosong.
+- `scanner_baud_rate` tetap opsional dengan default `9600`.
+
 ## [2.2.0] - 2026-12-08
 
 ### Added

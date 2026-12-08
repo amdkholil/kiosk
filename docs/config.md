@@ -41,8 +41,8 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `crm_base_url` | ya | - | Base URL CRM, harus http/https dan diakhiri `/` (dinormalisasi otomatis) |
 | `username` | bersama `password` | - | Kredensial perangkat untuk Basic Auth |
 | `password` | bersama `username` | - | Kredensial perangkat untuk Basic Auth |
-| `scanner_port` | tidak | - | Port scanner serial, mis. `COM7` |
-| `scanner_baud_rate` | tidak | `9600` | Baud rate scanner serial |
+| `scanner_port` | tidak | - | Port scanner serial, mis. `COM7` atau `/dev/ttyUSB0`; kosongkan untuk scanner HID |
+| `scanner_baud_rate` | tidak | `9600` | Baud rate scanner serial (8N1, tanpa flow control) |
 | `idle_timeout_ms` | tidak | `7000` | Waktu kembali ke layar idle |
 | `camera_index` | tidak | `0` | Indeks kamera; Windows memakai urutan `availableCameras()`, Linux memakai urutan perangkat UVC |
 | `camera_width` / `camera_height` | tidak | `640` / `480` | Windows: preset resolusi; Linux: target pemilihan mode kamera |
@@ -62,6 +62,21 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `max_get_retries` | tidak | `2` | Retry maksimum untuk `GET` (bukan `PUT`) |
 | `manual_entry_enabled` | tidak | `true` | Aktifkan penangkapan input manual/scanner HID di layar idle (input tersembunyi) |
 | `manual_entry_visible` | tidak | `false` | Tampilkan field input kode yang terlihat di layar idle untuk pengujian tanpa scanner; hanya berlaku jika `manual_entry_enabled=true` |
+
+## Scanner serial
+
+Jika scanner memakai mode serial, isi `scanner_port` dan `scanner_baud_rate`:
+
+```json
+{
+  "scanner_port": "COM7",
+  "scanner_baud_rate": 9600
+}
+```
+
+Kiosk membuka port dengan konfigurasi 8 data bit, no parity, 1 stop bit, dan
+tanpa flow control. Scanner harus mengirim akhiran CR dan/atau LF setelah kode
+QR. Jika `scanner_port` kosong atau `null`, kiosk memakai input HID/keyboard.
 
 ## Kamera Linux
 
