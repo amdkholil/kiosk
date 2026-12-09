@@ -208,7 +208,7 @@ Media sambutan SHALL diputar dari daftar `welcome_media` secara berurutan sesuai
 
 ### Requirement: Mode jendela
 
-Jika `fullscreen=true`, jendela SHALL fullscreen, selalu di atas, dan tanpa title bar; jika `false`, jendela SHALL berukuran 768x1366 dan terpusat; kegagalan window manager MUST NOT mencegah aplikasi berjalan.
+Jika `fullscreen=true`, jendela SHALL fullscreen, selalu di atas, dan tanpa title bar; jika `false`, jendela SHALL berukuran 768x1366 dan terpusat. Jika `title_bar_visible=true` dan `fullscreen=false`, jendela SHALL menampilkan title bar bawaan sistem operasi. Kegagalan window manager MUST NOT mencegah aplikasi berjalan.
 
 #### Scenario: Mode produksi
 
@@ -224,6 +224,21 @@ Jika `fullscreen=true`, jendela SHALL fullscreen, selalu di atas, dan tanpa titl
 
 - **WHEN** pengaturan jendela gagal
 - **THEN** aplikasi tetap dijalankan
+
+#### Scenario: Title bar ditampilkan
+
+- **WHEN** `fullscreen=false` dan `title_bar_visible=true`
+- **THEN** kiosk menampilkan title bar bawaan sistem operasi
+
+#### Scenario: Title bar disembunyikan
+
+- **WHEN** `fullscreen=false` dan `title_bar_visible=false`
+- **THEN** kiosk tampil tanpa title bar dengan tombol close kustom tetap tersedia
+
+#### Scenario: Fullscreen mengabaikan title bar
+
+- **WHEN** `fullscreen=true` dan `title_bar_visible=true`
+- **THEN** kiosk tetap tampil tanpa title bar
 
 ### Requirement: Redaksi log
 

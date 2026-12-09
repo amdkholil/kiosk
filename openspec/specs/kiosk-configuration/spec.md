@@ -8,17 +8,27 @@ Mendefinisikan cara kiosk memuat, memberi nilai default, dan memvalidasi konfigu
 
 ### Requirement: Lokasi file konfigurasi
 
-Kiosk SHALL memuat `config/kiosk_config.json` secara default, dan SHALL menerima path lain melalui `KIOSK_CONFIG`.
+Kiosk SHALL menerima path melalui `KIOSK_CONFIG` bila diberikan. Tanpa `KIOSK_CONFIG`, kiosk SHALL memakai config perangkat dari file user-writable `%LOCALAPPDATA%\AREA31 Kiosk\kiosk_config.json` bila file tersebut ada, lalu fallback ke `config/kiosk_config.json` di working directory atau folder executable.
 
 #### Scenario: Konfigurasi default
 
-- **WHEN** kiosk dijalankan tanpa `KIOSK_CONFIG`
-- **THEN** kiosk membaca `config/kiosk_config.json`
+- **WHEN** kiosk dijalankan tanpa `KIOSK_CONFIG` dan file config user belum ada
+- **THEN** kiosk membaca `config/kiosk_config.json` dari working directory atau folder executable sebagai seed awal
 
 #### Scenario: Konfigurasi alternatif
 
 - **WHEN** kiosk dijalankan dengan `KIOSK_CONFIG` yang menunjuk file lain
-- **THEN** kiosk membaca file tersebut sebagai konfigurasi perangkat
+- **THEN** kiosk membaca file tersebut sebagai konfigurasi perangkat dan mengabaikan user config
+
+#### Scenario: User config tersedia
+
+- **WHEN** kiosk dijalankan tanpa `KIOSK_CONFIG` dan file config user ada serta valid
+- **THEN** kiosk memakai file config user tersebut
+
+#### Scenario: User config rusak
+
+- **WHEN** file config user ada tetapi tidak dapat diparse atau tidak valid
+- **THEN** kiosk menampilkan error konfigurasi dan MUST NOT diam-diam memakai seed executable
 
 ### Requirement: Pencarian konfigurasi di folder executable
 
@@ -211,3 +221,17 @@ Konfigurasi SHALL ditolak bila `welcome_media` bukan array, sebuah slide bukan o
 
 - **WHEN** `welcome_media` bernilai objek, bukan array
 - **THEN** konfigurasi ditolak dengan pesan yang menyebut `welcome_media`
+
+### Requirement: Default title bar
+
+`title_bar_visible` SHALL berupa field boolean opsional dengan nilai default `false`. Bootstrap SHALL bisa membaca konfigurasi lama yang tidak memuat field ini tanpa error.
+
+#### Scenario: Config minimal
+
+- **WHEN** file config tidak memuat `title_bar_visible`
+- **THEN** kiosk memakai nilai default `false` dan tetap startup normal
+
+#### Scenario: Nilai boolean diterima
+
+- **WHEN** `title_bar_visible` berisi salah satu nilai boolean yang didukung konfigurasi
+- **THEN** kiosk memetakannya menjadi nilai boolean yang sesuai

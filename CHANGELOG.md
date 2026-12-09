@@ -3,6 +3,16 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.5.1] - 2026-12-09
+
+### Changed
+
+- Spec utama diselaraskan dengan perubahan yang sudah dirilis: capability
+  `kiosk-config-editor`, `kiosk-carousel`, dan `kiosk-carousel-navigation`
+  ditambahkan; `kiosk-configuration` dan `kiosk-runtime` diperbarui.
+- Change `kiosk-config-page`, `kiosk-carousel-sync`, `kiosk-titlebar-config`,
+  dan `kiosk-carousel-swipe` diarsipkan.
+
 ## [2.5.0] - 2026-12-09
 
 ### Added
