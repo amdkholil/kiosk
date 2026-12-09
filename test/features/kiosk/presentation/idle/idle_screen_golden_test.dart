@@ -25,8 +25,8 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: 'AREA31 Kiosk',
       packageName: 'id.area31.kiosk',
-      version: '2.4.0',
-      buildNumber: '8',
+      version: '2.5.1',
+      buildNumber: '10',
       buildSignature: '',
     );
     await _loadFonts();
