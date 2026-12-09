@@ -15,10 +15,9 @@
 ## 3. Halaman config
 
 - [x] 3.1 Buat `ConfigPage` sebagai halaman penuh dengan navigasi kembali, bukan modal/dialog; verifikasi widget test route dan tombol kembali.
-- [x] 3.2 Implementasikan section Basic untuk field CRM, scanner, kamera, fullscreen, manual entry, dan idle timeout; verifikasi widget test field tampil dan nilai awal terisi.
-- [x] 3.3 Implementasikan section Advanced untuk shadow mode, notifikasi, timeout, retry, pass ratio, dan face thresholds; verifikasi widget test field advanced tampil.
+- [x] 3.2 Implementasikan section Basic untuk field CRM, scanner, kamera, fullscreen, manual entry, dan idle timeout tanpa section Advanced; verifikasi widget test field tampil dan tidak ada field advanced.
 - [x] 3.4 Sembunyikan password dengan opsi reveal; verifikasi widget test password tidak tampil sebagai teks biasa secara default.
-- [x] 3.5 Validasi input sebelum simpan dan tampilkan error; verifikasi test URL invalid, angka invalid, dan rasio di luar 0..1 tidak disimpan.
+- [x] 3.5 Validasi input sebelum simpan dan tampilkan error; verifikasi test URL invalid dan angka invalid tidak disimpan.
 - [x] 3.6 Simpan config lewat `ConfigStore` dan tampilkan status "restart diperlukan"; verifikasi test save sukses dan config terbaca ulang.
 
 ## 4. Integrasi runtime

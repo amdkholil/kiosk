@@ -96,12 +96,6 @@ Basic:
 - `fullscreen`, `manual_entry_enabled`, `manual_entry_visible`;
 - `idle_timeout_ms`.
 
-Advanced:
-
-- `shadow_mode`, `notifications_enabled`;
-- `request_timeout_ms`, `max_get_retries`;
-- `face_thresholds.*`, `validation_window_ms`, `min_validation_frames`, `pass_ratio`.
-
 Password ditampilkan tersembunyi dengan opsi reveal. Validasi memakai `AppConfig.fromJson` dan pesan error ditampilkan dekat field bila memungkinkan, atau ringkasan error di bawah form.
 
 ### D6. Restart sekarang

@@ -3,6 +3,27 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.5.0] - 2026-12-09
+
+### Added
+
+- Pengaturan **Show title bar** di section Basic halaman konfigurasi. Title bar
+  bawaan OS hanya tampil saat `fullscreen=false`; default `false` sehingga
+  tampilan bawaan tetap tanpa title bar.
+- Carousel idle bisa digeser horizontal: geser kiri ke slide berikutnya, geser
+  kanan ke slide sebelumnya. Swipe mereset durasi slide dan autoplay tetap jalan.
+
+### Changed
+
+- Halaman konfigurasi hanya menampilkan section **Basic**; section Advanced
+  dihapus dari UI.
+- Field config baru `title_bar_visible` didokumentasikan di `docs/config.md` dan
+  gesture carousel di `docs/carousel.md`.
+
+### Fixed
+
+- Header halaman konfigurasi tidak lagi overflow pada panel sempit.
+
 ## [2.4.0] - 2026-12-08
 
 ### Added

@@ -219,6 +219,8 @@ class KioskShell extends StatelessWidget {
           ? VisibleCodeInput(onSubmit: cubit.scan)
           : null,
       onOpenConfig: () => _openConfigPage(context),
+      onSwipeLeft: () => unawaited(media?.next()),
+      onSwipeRight: () => unawaited(media?.previous()),
     );
   }
 

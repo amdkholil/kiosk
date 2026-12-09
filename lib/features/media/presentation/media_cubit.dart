@@ -115,6 +115,20 @@ class MediaCubit extends Cubit<MediaState> {
     }
   }
 
+  Future<void> previous() async {
+    if (isClosed || state.items.isEmpty) {
+      return;
+    }
+    _cancelTimer();
+    final previousIndex =
+        (state.index - 1 + state.items.length) % state.items.length;
+    _emit(state.copyWith(index: previousIndex, failed: false));
+    await _openCurrent();
+    if (state.playing) {
+      _schedule();
+    }
+  }
+
   Future<void> _openCurrent() async {
     final item = state.current;
     if (item == null) {

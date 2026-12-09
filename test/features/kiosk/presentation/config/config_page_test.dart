@@ -66,6 +66,9 @@ void main() {
     expect(find.byKey(const Key('config-crm_base_url')), findsOneWidget);
     expect(find.byKey(const Key('config-scanner_port')), findsOneWidget);
     expect(find.byKey(const Key('config-password')), findsOneWidget);
+    expect(find.byKey(const Key('config-request_timeout_ms')), findsNothing);
+    expect(find.byKey(const Key('config-pass_ratio')), findsNothing);
+    expect(find.byKey(const Key('config-title_bar_visible')), findsOneWidget);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('config-password')))
@@ -103,6 +106,7 @@ void main() {
 
     expect(store.saved, isNotNull);
     expect(store.saved!['crm_base_url'], 'https://old.example.com/');
+    expect(store.saved!['title_bar_visible'], isFalse);
     expect(find.byKey(const Key('config-saved')), findsOneWidget);
     expect(restarts, 0);
 

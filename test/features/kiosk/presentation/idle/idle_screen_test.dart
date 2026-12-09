@@ -9,6 +9,8 @@ Widget _host({
   int mediaCount = 1,
   bool ticker = true,
   VoidCallback? onOpenConfig,
+  VoidCallback? onSwipeLeft,
+  VoidCallback? onSwipeRight,
 }) {
   return MaterialApp(
     home: TickerMode(
@@ -17,6 +19,8 @@ Widget _host({
         mediaCount: mediaCount,
         now: _fixedNow,
         onOpenConfig: onOpenConfig,
+        onSwipeLeft: onSwipeLeft,
+        onSwipeRight: onSwipeRight,
       ),
     ),
   );
@@ -27,6 +31,17 @@ Future<void> _pumpKiosk(WidgetTester tester) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(_host());
   await tester.pump(const Duration(milliseconds: 50));
+}
+
+Future<void> _swipeHero(WidgetTester tester, Offset offset) async {
+  final center = tester.getCenter(find.byKey(const Key('home-video')));
+  final gesture = await tester.startGesture(center);
+  for (var step = 0; step < 10; step++) {
+    await gesture.moveBy(Offset(offset.dx / 10, offset.dy / 10));
+    await tester.pump();
+  }
+  await gesture.up();
+  await tester.pump();
 }
 
 void main() {
@@ -103,5 +118,57 @@ void main() {
     }
 
     expect(opens, 1);
+  });
+  testWidgets('geser kiri memilih slide berikutnya', (tester) async {
+    var left = 0;
+    var right = 0;
+    await tester.pumpWidget(
+      _host(
+        mediaCount: 3,
+        onSwipeLeft: () => left++,
+        onSwipeRight: () => right++,
+      ),
+    );
+    await tester.pump();
+
+    await _swipeHero(tester, const Offset(-120, 0));
+
+    expect(left, 1);
+    expect(right, 0);
+  });
+
+  testWidgets('geser kanan memilih slide sebelumnya', (tester) async {
+    var right = 0;
+    await tester.pumpWidget(_host(mediaCount: 3, onSwipeRight: () => right++));
+    await tester.pump();
+
+    await _swipeHero(tester, const Offset(120, 0));
+
+    expect(right, 1);
+  });
+
+  testWidgets('geser vertikal dan satu slide diabaikan', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      _host(
+        mediaCount: 3,
+        onSwipeLeft: () => calls++,
+        onSwipeRight: () => calls++,
+      ),
+    );
+    await tester.pump();
+    await _swipeHero(tester, const Offset(0, 120));
+    expect(calls, 0);
+
+    await tester.pumpWidget(
+      _host(
+        mediaCount: 1,
+        onSwipeLeft: () => calls++,
+        onSwipeRight: () => calls++,
+      ),
+    );
+    await tester.pump();
+    await _swipeHero(tester, const Offset(-120, 0));
+    expect(calls, 0);
   });
 }

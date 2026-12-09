@@ -4,7 +4,6 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/config/config_store.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
-import '../../../../core/ui/widgets/kiosk_button.dart';
 import '../../../../core/ui/widgets/kiosk_card.dart';
 
 class ConfigPage extends StatefulWidget {
@@ -38,28 +37,11 @@ class _ConfigPageState extends State<ConfigPage> {
     'idle_timeout_ms': 'Idle Timeout (ms)',
   };
 
-  static const _advancedFields = <String, String>{
-    'request_timeout_ms': 'Request Timeout (ms)',
-    'max_get_retries': 'Max GET Retries',
-    'validation_window_ms': 'Validation Window (ms)',
-    'min_validation_frames': 'Min Validation Frames',
-    'pass_ratio': 'Pass Ratio',
-    'face_thresholds.min_face_size_ratio': 'Min Face Size Ratio',
-    'face_thresholds.min_detection_confidence': 'Min Detection Confidence',
-    'face_thresholds.min_eye_contrast': 'Min Eye Contrast',
-    'face_thresholds.min_lower_face_visibility': 'Min Lower Face Visibility',
-    'face_thresholds.uncertain_band': 'Uncertain Band',
-  };
-
   static const _basicSwitches = <String, String>{
     'fullscreen': 'Fullscreen',
     'manual_entry_enabled': 'Manual / HID input',
     'manual_entry_visible': 'Show visible input (debug)',
-  };
-
-  static const _advancedSwitches = <String, String>{
-    'shadow_mode': 'Shadow mode',
-    'notifications_enabled': 'Notifications',
+    'title_bar_visible': 'Show title bar',
   };
 
   late final Map<String, TextEditingController> _controllers;
@@ -93,41 +75,12 @@ class _ConfigPageState extends State<ConfigPage> {
       'idle_timeout_ms': TextEditingController(
         text: config.idleTimeout.inMilliseconds.toString(),
       ),
-      'request_timeout_ms': TextEditingController(
-        text: config.requestTimeout.inMilliseconds.toString(),
-      ),
-      'max_get_retries': TextEditingController(
-        text: config.maxGetRetries.toString(),
-      ),
-      'validation_window_ms': TextEditingController(
-        text: config.validationWindow.inMilliseconds.toString(),
-      ),
-      'min_validation_frames': TextEditingController(
-        text: config.minValidationFrames.toString(),
-      ),
-      'pass_ratio': TextEditingController(text: config.passRatio.toString()),
-      'face_thresholds.min_face_size_ratio': TextEditingController(
-        text: config.thresholds.minFaceSizeRatio.toString(),
-      ),
-      'face_thresholds.min_detection_confidence': TextEditingController(
-        text: config.thresholds.minDetectionConfidence.toString(),
-      ),
-      'face_thresholds.min_eye_contrast': TextEditingController(
-        text: config.thresholds.minEyeContrast.toString(),
-      ),
-      'face_thresholds.min_lower_face_visibility': TextEditingController(
-        text: config.thresholds.minLowerFaceVisibility.toString(),
-      ),
-      'face_thresholds.uncertain_band': TextEditingController(
-        text: config.thresholds.uncertainBand.toString(),
-      ),
     };
     _switches = <String, bool>{
       'fullscreen': config.fullscreen,
       'manual_entry_enabled': config.manualEntryEnabled,
       'manual_entry_visible': config.manualEntryVisible,
-      'shadow_mode': config.shadowMode,
-      'notifications_enabled': config.notificationsEnabled,
+      'title_bar_visible': config.titleBarVisible,
     };
   }
 
@@ -145,12 +98,6 @@ class _ConfigPageState extends State<ConfigPage> {
         entry.key: _value(entry.value.text),
       ..._switches,
     };
-    patch['face_thresholds'] = <String, dynamic>{
-      for (final entry in _controllers.entries)
-        if (entry.key.startsWith('face_thresholds.'))
-          entry.key.split('.').last: _value(entry.value.text),
-    };
-    patch.removeWhere((key, value) => key.startsWith('face_thresholds.'));
     return patch;
   }
 
@@ -204,8 +151,11 @@ class _ConfigPageState extends State<ConfigPage> {
     return Scaffold(
       backgroundColor: KioskColors.background,
       body: SafeArea(
-        child: Padding(
+        child:
+       Center(child:
+        Container(
           padding: const EdgeInsets.all(KioskSpacing.page),
+          width: 500,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -215,17 +165,15 @@ class _ConfigPageState extends State<ConfigPage> {
                   Text(
                     'KONFIGURASI KIOSK',
                     style: KioskText.style(
-                      size: 22,
+                      size: 14,
                       color: KioskColors.amber,
                       weight: FontWeight.bold,
-                    ).copyWith(letterSpacing: 2),
+                    ).copyWith(letterSpacing: 1),
                   ),
-                  KioskButton(
-                    label: 'Kembali',
-                    variant: KioskButtonVariant.outline,
-                    expand: false,
+                  OutlinedButton(
                     onPressed: widget.onClose,
-                  ),
+                    child: Text("Kembali"),
+                  )
                 ],
               ),
               const SizedBox(height: KioskSpacing.lg),
@@ -248,16 +196,6 @@ class _ConfigPageState extends State<ConfigPage> {
                                   : null,
                             ),
                           for (final entry in _basicSwitches.entries)
-                            _switch(entry.key, entry.value),
-                        ],
-                      ),
-                      const SizedBox(height: KioskSpacing.lg),
-                      _section(
-                        'Advanced',
-                        children: <Widget>[
-                          for (final entry in _advancedFields.entries)
-                            _field(entry.key, entry.value),
-                          for (final entry in _advancedSwitches.entries)
                             _switch(entry.key, entry.value),
                         ],
                       ),
@@ -288,21 +226,25 @@ class _ConfigPageState extends State<ConfigPage> {
                   ),
                 ),
               ),
-              KioskButton(
-                label: _saving ? 'Menyimpan...' : 'Simpan Config',
+              ElevatedButton(
                 key: const Key('config-save'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: KioskColors.amber,
+                  foregroundColor: KioskColors.text,
+                ),
                 onPressed: _saving ? null : _save,
-              ),
+                child: Text( _saving ? 'Menyimpan...' : 'Simpan Config'),
+                ),
               const SizedBox(height: KioskSpacing.md),
-              KioskButton(
-                label: 'Restart Now',
+              OutlinedButton(
                 key: const Key('config-restart'),
-                variant: KioskButtonVariant.outline,
                 onPressed: _saved ? _restart : null,
+                child: Text('Restart Now'),
               ),
             ],
           ),
         ),
+         )
       ),
     );
   }

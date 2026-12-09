@@ -9,7 +9,7 @@ Config kiosk saat ini hanya bisa diubah lewat file JSON di `Program Files` atau 
 - Menambahkan halaman konfigurasi penuh (bukan modal/dialog) yang dibuka dari layar idle lewat 10 kali tap pada jam dengan jeda maksimal 400 ms antar tap.
 - Menyimpan konfigurasi ke file user-writable `%LOCALAPPDATA%\AREA31 Kiosk\kiosk_config.json`, dengan file config di folder exe sebagai seed/awal.
 - Urutan pembacaan config: `KIOSK_CONFIG` → user config → config executable.
-- Halaman config dapat mengubah field operasional utama dan field lanjutan, memvalidasi sebelum menyimpan, membuat backup, menulis file secara atomik, lalu menampilkan tombol **Restart Now**.
+- Halaman config dapat mengubah field operasional utama, memvalidasi sebelum menyimpan, membuat backup, menulis file secara atomik, lalu menampilkan tombol **Restart Now**.
 - Saat halaman config terbuka, scanner serial/HID dan video carousel di-pause, lalu dilanjutkan saat halaman ditutup.
 - Tombol **Restart Now** meluncurkan ulang proses aplikasi.
 - BREAKING: konfigurasi yang diedit dari UI tidak lagi ditulis ke `Program Files`; installer tetap menulis seed config di folder aplikasi.
@@ -27,7 +27,7 @@ Config kiosk saat ini hanya bisa diubah lewat file JSON di `Program Files` atau 
 ## Impact
 
 - **Code**: `_Clock`/`IdleScreen`, `KioskShell`, `KioskServices`, config repository/writer, halaman config baru.
-- **UI**: halaman config 768x1366 dengan section Basic dan Advanced.
+- **UI**: halaman config 768x1366 dengan section Basic.
 - **Storage**: file config user di `%LOCALAPPDATA%`, backup file, atomic write.
 - **Runtime**: media dan scanner di-pause saat config page aktif; restart process.
 - **Security**: gesture 10x jam bukan autentikasi; password tetap plaintext di file config seperti sebelumnya.

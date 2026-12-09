@@ -47,6 +47,7 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `camera_index` | tidak | `0` | Indeks kamera; Windows memakai urutan `availableCameras()`, Linux memakai urutan perangkat UVC |
 | `camera_width` / `camera_height` | tidak | `640` / `480` | Windows: preset resolusi; Linux: target pemilihan mode kamera |
 | `fullscreen` | tidak | `true` | Mode fullscreen |
+| `title_bar_visible` | tidak | `false` | Tampilkan title bar OS saat tidak fullscreen |
 | `welcome_video_path` | tidak | `assets/video/intro.mp4` | Fallback satu video bila `welcome_media` tidak ada/kosong (deprecated) |
 | `welcome_media` | tidak | - | Array slide media sambutan, lihat bagian Media sambutan |
 | `face_detector_model_path` | tidak | `assets/models/face_detection_short_range.tflite` | Model deteksi wajah |

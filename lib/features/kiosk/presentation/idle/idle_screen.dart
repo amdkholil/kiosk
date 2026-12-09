@@ -23,6 +23,8 @@ class IdleScreen extends StatelessWidget {
     this.now,
     this.embedded = false,
     this.onOpenConfig,
+    this.onSwipeLeft,
+    this.onSwipeRight,
   });
 
   final VoidCallback? onClose;
@@ -35,6 +37,8 @@ class IdleScreen extends StatelessWidget {
   final DateTime? now;
   final bool embedded;
   final VoidCallback? onOpenConfig;
+  final VoidCallback? onSwipeLeft;
+  final VoidCallback? onSwipeRight;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +78,8 @@ class IdleScreen extends StatelessWidget {
             subtitle: mediaSubtitle,
             count: mediaCount,
             active: activeSlide,
+            onSwipeLeft: onSwipeLeft,
+            onSwipeRight: onSwipeRight,
           ),
         ),
         const Positioned(
@@ -307,13 +313,15 @@ class _ClockState extends State<_Clock> {
   }
 }
 
-class _HeroCard extends StatelessWidget {
+class _HeroCard extends StatefulWidget {
   const _HeroCard({
     required this.video,
     required this.title,
     required this.subtitle,
     required this.count,
     required this.active,
+    this.onSwipeLeft,
+    this.onSwipeRight,
   });
 
   final Widget? video;
@@ -321,89 +329,138 @@ class _HeroCard extends StatelessWidget {
   final String subtitle;
   final int count;
   final int active;
+  final VoidCallback? onSwipeLeft;
+  final VoidCallback? onSwipeRight;
+
+  @override
+  State<_HeroCard> createState() => _HeroCardState();
+}
+
+class _HeroCardState extends State<_HeroCard> {
+  static const double _minimumSwipe = 80;
+  Offset? _start;
+  double _dx = 0;
+  double _dy = 0;
+
+  void _onPanStart(DragStartDetails details) {
+    _start = details.globalPosition;
+    _dx = 0;
+    _dy = 0;
+  }
+
+  void _onPanUpdate(DragUpdateDetails details) {
+    final start = _start;
+    if (start == null) {
+      return;
+    }
+    _dx = details.globalPosition.dx - start.dx;
+    _dy = details.globalPosition.dy - start.dy;
+  }
+
+  void _onPanEnd(DragEndDetails details) {
+    final start = _start;
+    _start = null;
+    if (start == null || widget.count <= 1) {
+      return;
+    }
+    if (_dx.abs() < _minimumSwipe || _dx.abs() <= _dy.abs() * 1.2) {
+      return;
+    }
+    if (_dx < 0) {
+      widget.onSwipeLeft?.call();
+    } else {
+      widget.onSwipeRight?.call();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       key: const Key('home-video'),
       borderRadius: BorderRadius.circular(KioskRadii.media + 4),
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          video ?? const KioskVideoPoster(),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[Color(0x000E0C09), Color(0xE60E0C09)],
-                stops: <double>[0.45, 1],
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: _onPanStart,
+        onPanUpdate: _onPanUpdate,
+        onPanEnd: _onPanEnd,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            widget.video ?? const KioskVideoPoster(),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[Color(0x000E0C09), Color(0xE60E0C09)],
+                  stops: <double>[0.45, 1],
+                ),
               ),
             ),
-          ),
-          Positioned(
-            left: 24,
-            bottom: 78,
-            width: 460,
-            child: Text(
-              title,
-              style: KioskText.style(
-                size: 26,
-                color: KioskColors.text,
-                weight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            bottom: 50,
-            width: 460,
-            child: Text(
-              subtitle,
-              style: KioskText.style(
-                size: 14,
-                color: KioskColors.textSecondary,
-              ),
-            ),
-          ),
-          if (count > 1)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 24,
-              child: Row(
-                key: const Key('home-slide-dots'),
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List<Widget>.generate(count, (index) {
-                  final selected = index == active % count;
-                  return Container(
-                    key: Key('home-slide-dot-$index'),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected
-                          ? KioskColors.amber
-                          : const Color(0xFF6B5B45),
-                    ),
-                  );
-                }),
-              ),
-            ),
-          if (count > 1)
-            Positioned(
-              right: 24,
-              bottom: 20,
+              left: 24,
+              bottom: 78,
+              width: 460,
               child: Text(
-                '${(active % count) + 1} / $count',
+                widget.title,
                 style: KioskText.style(
-                  size: 11,
-                  color: KioskColors.textSecondary,
-                ).copyWith(letterSpacing: 1.2),
+                  size: 26,
+                  color: KioskColors.text,
+                  weight: FontWeight.bold,
+                ),
               ),
             ),
-        ],
+            Positioned(
+              left: 24,
+              bottom: 50,
+              width: 460,
+              child: Text(
+                widget.subtitle,
+                style: KioskText.style(
+                  size: 14,
+                  color: KioskColors.textSecondary,
+                ),
+              ),
+            ),
+            if (widget.count > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 24,
+                child: Row(
+                  key: const Key('home-slide-dots'),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List<Widget>.generate(widget.count, (index) {
+                    final selected = index == widget.active % widget.count;
+                    return Container(
+                      key: Key('home-slide-dot-$index'),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected
+                            ? KioskColors.amber
+                            : const Color(0xFF6B5B45),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            if (widget.count > 1)
+              Positioned(
+                right: 24,
+                bottom: 20,
+                child: Text(
+                  '${(widget.active % widget.count) + 1} / ${widget.count}',
+                  style: KioskText.style(
+                    size: 11,
+                    color: KioskColors.textSecondary,
+                  ).copyWith(letterSpacing: 1.2),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

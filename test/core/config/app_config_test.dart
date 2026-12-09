@@ -54,6 +54,7 @@ void main() {
       expect(config.cameraWidth, 640);
       expect(config.cameraHeight, 480);
       expect(config.fullscreen, isTrue);
+      expect(config.titleBarVisible, isFalse);
       expect(config.minValidationFrames, 5);
       expect(config.shadowMode, isFalse);
       expect(config.notificationsEnabled, isTrue);
@@ -61,6 +62,14 @@ void main() {
       expect(config.maxGetRetries, 2);
       expect(config.manualEntryEnabled, isTrue);
       expect(config.manualEntryVisible, isFalse);
+    });
+
+    test('membaca title_bar_visible', () {
+      final visible = parse(baseJson()..['title_bar_visible'] = '1');
+      final hidden = parse(baseJson()..['title_bar_visible'] = '0');
+
+      expect(visible.titleBarVisible, isTrue);
+      expect(hidden.titleBarVisible, isFalse);
     });
 
     test('membaca manual_entry_visible', () {
@@ -136,6 +145,7 @@ void main() {
       final config = parse(json);
 
       expect(config.fullscreen, isTrue);
+      expect(config.titleBarVisible, isFalse);
       expect(config.shadowMode, isFalse);
     });
   });

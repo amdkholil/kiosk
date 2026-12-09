@@ -41,7 +41,7 @@ Halaman konfigurasi SHALL ditampilkan sebagai halaman penuh, bukan modal atau di
 
 ### Requirement: Field konfigurasi yang dapat diedit
 
-Halaman config SHALL mengubah field operasional minimal: `crm_base_url`, `username`, `password`, `scanner_port`, `scanner_baud_rate`, `camera_index`, `camera_width`, `camera_height`, `fullscreen`, `manual_entry_enabled`, `manual_entry_visible`, dan `idle_timeout_ms`. Field lanjutan seperti `shadow_mode`, notifikasi, timeout request, retry, dan ambang wajah SHALL tersedia dalam bagian advanced.
+Halaman config SHALL mengubah field operasional minimal: `crm_base_url`, `username`, `password`, `scanner_port`, `scanner_baud_rate`, `camera_index`, `camera_width`, `camera_height`, `fullscreen`, `manual_entry_enabled`, `manual_entry_visible`, dan `idle_timeout_ms`.
 
 #### Scenario: Password disembunyikan
 
@@ -50,7 +50,7 @@ Halaman config SHALL mengubah field operasional minimal: `crm_base_url`, `userna
 
 #### Scenario: Nilai tidak valid
 
-- **WHEN** pengguna mengisi URL, angka, atau rasio yang tidak valid
+- **WHEN** pengguna mengisi URL atau angka yang tidak valid
 - **THEN** kiosk menampilkan pesan validasi per field dan tidak menyimpan config
 
 ### Requirement: Penyimpanan config aman

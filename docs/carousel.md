@@ -66,3 +66,13 @@ Skema database menyimpan `id`, `position`, `media_url`, `media_type`, `title`,
 Cache kosong dan sinkronisasi belum berhasil → kiosk memakai `welcome_media`
 dari config sebagai fallback. File media rusak/hilang → fallback poster dan
 slide dilewati setelah batas waktu kegagalan.
+
+### Navigasi manual
+
+Kartu hero bisa digeser horizontal:
+
+- Geser ke kiri minimal 80 px → slide berikutnya.
+- Geser ke kanan minimal 80 px → slide sebelumnya (putaran dari ujung daftar).
+- Gerakan vertikal diabaikan; gesture tidak aktif bila hanya ada satu slide.
+- Swipe mereset durasi tampil slide, lalu autoplay tetap berjalan seperti biasa.
+- Gesture hanya pada area kartu hero; dot dan counter tetap non-interaktif.

@@ -10,6 +10,7 @@
   "camera_width": 640,
   "camera_height": 480,
   "fullscreen": false,
+  "title_bar_visible": true,
   "welcome_video_path": "assets/video/intro.mp4",
   "welcome_media": [
     {

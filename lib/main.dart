@@ -8,6 +8,7 @@ import 'package:window_manager/window_manager.dart';
 import 'app.dart';
 import 'bootstrap.dart';
 import 'core/ui/theme/design_tokens.dart';
+import 'core/ui/window/title_bar.dart';
 import 'core/config/app_config.dart';
 import 'core/config/config_locator.dart';
 import 'core/config/config_store.dart';
@@ -38,7 +39,10 @@ Future<void> main() async {
     center: true,
     title: 'AREA31 - ACCESS',
     backgroundColor: KioskPalette.background,
-    titleBarStyle: TitleBarStyle.hidden,
+    titleBarStyle: resolveTitleBarStyle(
+      fullscreen: config.fullscreen,
+      titleBarVisible: config.titleBarVisible,
+    ),
     // Fullscreen diterapkan setelah window tampil; kombinasi opsi awal +
     // setFullScreen kadang diabaikan/reset oleh Windows.
     fullScreen: false,

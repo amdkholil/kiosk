@@ -674,4 +674,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(closed, 1);
   });
+  testWidgets('geser carousel mengubah index media', (tester) async {
+    final controller = buildController();
+    addTearDown(controller.close);
+    final media = MediaCubit(
+      items: const <WelcomeMediaItem>[
+        WelcomeMediaItem(source: '/tmp/a.png', kind: MediaKind.image),
+        WelcomeMediaItem(source: '/tmp/b.png', kind: MediaKind.image),
+      ],
+      player: _NoopPlayer(),
+    );
+    addTearDown(media.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KioskShell(cubit: controller, media: media),
+      ),
+    );
+    await tester.pump();
+
+    final center = tester.getCenter(find.byKey(const Key('home-video')));
+    final gesture = await tester.startGesture(center);
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(const Offset(-12, 0));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump();
+
+    expect(media.state.index, 1);
+  });
 }

@@ -350,6 +350,23 @@ void main() {
     },
   );
 
+  blocTest<MediaCubit, MediaState>(
+    'previous berputar ke slide sebelumnya dengan wrap-around',
+    build: () {
+      player = FakePlayer();
+      return MediaCubit(items: items(), player: player);
+    },
+    act: (cubit) async {
+      await cubit.start();
+      await cubit.previous();
+      await cubit.previous();
+    },
+    verify: (cubit) {
+      expect(cubit.state.index, 1);
+      expect(player.opened.last, 'https://cdn.example.com/b.mp4');
+    },
+  );
+
   test('default judul dan subjudul saat item tidak punya teks', () {
     final state = MediaState(
       items: const <WelcomeMediaItem>[

@@ -68,6 +68,7 @@ class AppConfig {
     required this.cameraWidth,
     required this.cameraHeight,
     required this.fullscreen,
+    required this.titleBarVisible,
     required this.welcomeVideoPath,
     required this.welcomeMedia,
     required this.faceDetectorModelPath,
@@ -97,6 +98,7 @@ class AppConfig {
   final int cameraWidth;
   final int cameraHeight;
   final bool fullscreen;
+  final bool titleBarVisible;
   final String welcomeVideoPath;
   final List<WelcomeMediaItem> welcomeMedia;
   final String faceDetectorModelPath;
@@ -158,6 +160,7 @@ class AppConfig {
       cameraWidth: _readInt(json, 'camera_width', 640),
       cameraHeight: _readInt(json, 'camera_height', 480),
       fullscreen: _readBool(json, 'fullscreen', true),
+      titleBarVisible: _readBool(json, 'title_bar_visible', false),
       welcomeVideoPath: welcomeVideoPath,
       welcomeMedia: welcomeMedia,
       faceDetectorModelPath: _readString(
