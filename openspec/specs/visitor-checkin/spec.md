@@ -141,7 +141,7 @@ Kiosk SHALL menampilkan layar error dengan pesan yang dapat dibaca ketika verifi
 
 ### Requirement: Kembali otomatis ke idle
 
-Setelah layar sukses, ditolak, atau error, kiosk SHALL kembali ke idle setelah `idle_timeout_ms`; pemindaian baru SHALL membatalkan timer kembali otomatis.
+Setelah layar sukses, ditolak, atau error, kiosk SHALL kembali ke idle setelah `idle_timeout_ms`; pemindaian baru SHALL membatalkan timer kembali otomatis. Dari layar verify (`checkinReady/checkoutReady`) tanpa aksi selama 60 detik, kiosk SHALL kembali ke idle dan membersihkan sesi (privasi).
 
 #### Scenario: Tidak ada interaksi setelah layar akhir
 
@@ -152,6 +152,16 @@ Setelah layar sukses, ditolak, atau error, kiosk SHALL kembali ke idle setelah `
 
 - **WHEN** kode baru dipindai sebelum timer kembali otomatis habis
 - **THEN** kiosk membatalkan timer lama dan memproses kode baru
+
+#### Scenario: Verify ditinggalkan
+
+- **WHEN** layar verify tampil 60 detik tanpa aksi, scan baru, atau cancel
+- **THEN** kiosk kembali ke idle dan menghapus data pengunjung
+
+#### Scenario: Aksi membatalkan timer verify
+
+- **WHEN** pengunjung menekan Check In, Check Out, Cancel, atau memindai kode baru sebelum 60 detik
+- **THEN** timer verify dibatalkan dan alur lanjut normal
 
 ### Requirement: Reset membersihkan sesi
 
@@ -164,9 +174,24 @@ Reset ke idle SHALL menghapus data pengunjung, hasil gate, foto tertunda, pesan 
 
 ### Requirement: Hasil scan lama tidak menimpa scan terbaru
 
-Jika kode baru dipindai sebelum verifikasi sebelumnya selesai, kiosk SHALL membatalkan permintaan lama dan hanya hasil kode terbaru yang boleh mengubah tampilan.
+Jika kode baru dipindai sebelum verifikasi sebelumnya selesai, kiosk SHALL membatalkan permintaan lama dan hanya hasil kode terbaru yang boleh mengubah tampilan. Submit basi MUST NOT mengubah phase sesi baru dan MUST NOT menjadwalkan auto-return baru.
 
 #### Scenario: Respons lama datang setelah scan baru
 
 - **WHEN** respons untuk kode lama tiba setelah kode baru mulai diproses
 - **THEN** respons lama diabaikan dan tampilan tetap mengikuti hasil kode terbaru
+
+#### Scenario: Submit lama selesai setelah scan baru
+
+- **WHEN** PUT status generasi lama selesai setelah kode baru dipindai dan verifikasi baru berjalan
+- **THEN** phase tetap sesi baru dan tidak ada timer reset dari generasi lama
+
+#### Scenario: Scan baru saat submitting
+
+- **WHEN** kode baru dipindai saat fase `submitting` generasi lama
+- **THEN** kiosk memulai `verifying` baru dan hasil PUT lama diabaikan kecuali untuk log
+
+#### Scenario: Timer hanya untuk generasi aktif
+
+- **WHEN** timer lama dijadwalkan setelah generasi baru dimulai
+- **THEN** timer lama dibatalkan dan hanya timer aktif yang boleh me-reset ke idle

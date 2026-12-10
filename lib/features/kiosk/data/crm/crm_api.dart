@@ -58,7 +58,6 @@ class CrmApi implements CrmClient {
         );
         log.d("Url: $uri");
         log.d("status code: ${response.statusCode}");
-        log.d(response.body);
         if (response.statusCode != 200) {
           final rejection = response.statusCode == 400
               ? _rejectionFor(response)

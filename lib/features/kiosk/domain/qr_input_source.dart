@@ -78,6 +78,9 @@ class HidKeyboardQrInputSource implements QrInputSource {
   Future<void> dispose() => _controller.close();
 }
 
+/// Decoder byte serial menjadi kode QR per baris (CR/LF).
+/// Hanya byte ASCII printable (32-126) yang dipakai; byte lain diabaikan,
+/// jadi QR non-ASCII tidak didukung dan buffer dibuang saat [clear].
 class SerialQrDecoder {
   final StringBuffer _buffer = StringBuffer();
 
@@ -118,6 +121,9 @@ class SerialQrInputSource implements QrInputSource {
 
   @override
   Stream<String> get codes => _controller.stream;
+
+  /// True bila port serial sedang terbuka.
+  bool get isOpen => _port != null;
 
   @override
   Future<void> start() async {

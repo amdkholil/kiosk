@@ -32,7 +32,7 @@ Di Windows dan Linux kiosk SHALL memakai kamera asli dan detektor wajah TFLite; 
 
 ### Requirement: Inisialisasi kamera
 
-Kiosk SHALL menginisialisasi kamera saat startup memakai `camera_index`; di Windows dan Linux `camera_width` dan `camera_height` menjadi target mode kamera UVC; jika kamera tidak tersedia atau gagal dibuka, preview SHALL kosong dan status kamera tidak siap tanpa menghentikan aplikasi.
+Kiosk SHALL init kamera saat startup memakai `camera_index` dan target `camera_width` x `camera_height`. Jika gagal, preview kosong tanpa hentikan app. Kiosk SHALL retry otomatis dan sediakan aksi `Coba lagi`. Pesan SHALL bedakan tidak ditemukan, izin ditolak, dan sibuk.
 
 #### Scenario: Kamera tidak ditemukan
 
@@ -58,6 +58,26 @@ Kiosk SHALL menginisialisasi kamera saat startup memakai `camera_index`; di Wind
 
 - **WHEN** perangkat kamera Linux tidak dapat dibuka karena izin atau gangguan perangkat
 - **THEN** kiosk tetap berjalan, preview kosong, dan pesan kesalahan kamera tersedia untuk layar error
+
+#### Scenario: Kamera dipasang setelah gagal
+
+- **WHEN** kamera dipasang setelah startup gagal tanpa restart
+- **THEN** retry otomatis berhasil dan preview tampil tanpa restart
+
+#### Scenario: Izin ditolak
+
+- **WHEN** akses USB ditolak karena udev atau permission
+- **THEN** layar menampilkan pesan izin dan arahan udev serta tetap menerima scan
+
+#### Scenario: Retry manual
+
+- **WHEN** pengguna menekan `Coba lagi` saat kamera tidak siap
+- **THEN** kiosk memulai ulang inisialisasi tanpa restart aplikasi
+
+#### Scenario: Kamera sibuk
+
+- **WHEN** kamera dipakai aplikasi lain
+- **THEN** pesan menyebutkan kamera sibuk dan retry tetap dijadwalkan
 
 ### Requirement: Capture otomatis saat check-in
 
@@ -169,7 +189,7 @@ Status sukses, ditolak, dan error SHALL tampil sebagai modal overlay di atas lay
 
 ### Requirement: Media sambutan dan audio prompt
 
-Media sambutan SHALL diputar dari daftar `welcome_media` secara berurutan sesuai `duration_ms`, tanpa suara, berulang, dan dijeda di luar fase idle; sumber aset, file, dan HTTP SHALL didukung; kegagalan satu media MUST digantikan poster atau dilewati tanpa menghentikan alur kiosk, dan audio prompt tetap diputar untuk sukses, ditolak, error, dan percobaan ulang.
+Media sambutan SHALL diputar dari daftar `welcome_media` secara berurutan sesuai `duration_ms` item config, tanpa suara, berulang, dan dijeda di luar fase idle. Item carousel API tanpa durasi memakai 12 detik. Sumber aset, file, dan HTTP SHALL didukung; kegagalan satu media MUST digantikan poster atau dilewati tanpa menghentikan alur kiosk, dan audio prompt tetap diputar untuk sukses, ditolak, error, dan percobaan ulang.
 
 #### Scenario: Kembali ke idle
 
@@ -205,6 +225,11 @@ Media sambutan SHALL diputar dari daftar `welcome_media` secara berurutan sesuai
 
 - **WHEN** pesan error berkaitan dengan model atau deteksi wajah
 - **THEN** kiosk memutar audio `noface.mp3`, selain itu audio `connection_failed.mp3`
+
+#### Scenario: Durasi config
+
+- **WHEN** item config memuat `duration_ms` 8000
+- **THEN** image tampil 8 detik sesuai config
 
 ### Requirement: Mode jendela
 
@@ -242,7 +267,7 @@ Jika `fullscreen=true`, jendela SHALL fullscreen, selalu di atas, dan tanpa titl
 
 ### Requirement: Redaksi log
 
-Log terstruktur SHALL meredaksi nilai untuk kunci yang mengandung `password`, `username`, `authorization`, `token`, `secret`, `photo`, `credential`, `apikey`, atau `api_key`, serta string yang lebih panjang dari 256 karakter.
+Log terstruktur SHALL meredaksi nilai untuk kunci yang mengandung `password`, `username`, `authorization`, `token`, `secret`, `photo`, `credential`, `apikey`, atau `api_key`, serta string yang lebih panjang dari 256 karakter. Lapisan CRM MUST NOT mencatat body respons mentah; cukup catat URL, status code, dan kind error.
 
 #### Scenario: Log memuat kredensial
 
@@ -253,6 +278,11 @@ Log terstruktur SHALL meredaksi nilai untuk kunci yang mengandung `password`, `u
 
 - **WHEN** log menulis field yang mengandung `photo`
 - **THEN** nilainya diganti dengan penanda redaksi
+
+#### Scenario: CRM mencatat tanpa body
+
+- **WHEN** GET/PUT CRM selesai atau gagal
+- **THEN** log hanya berisi URL, status, dan kind tanpa body respons
 
 ### Requirement: Icon window Linux
 

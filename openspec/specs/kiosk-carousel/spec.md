@@ -56,7 +56,7 @@ Kiosk SHALL menyimpan item carousel di database lokal dan layar idle SHALL menam
 
 ### Requirement: Jadwal sinkronisasi per jam
 
-Kiosk SHALL menjalankan sinkronisasi saat startup dan setiap awal jam dinding berikutnya.
+Kiosk SHALL menjalankan sinkronisasi saat startup dan setiap awal jam dinding berikutnya. Sync background MUST NOT menghentikan slide aktif; jika item aktif masih ada, pemutaran SHALL dilanjutkan.
 
 #### Scenario: Startup
 
@@ -72,6 +72,21 @@ Kiosk SHALL menjalankan sinkronisasi saat startup dan setiap awal jam dinding be
 
 - **WHEN** sinkronisasi terjadwal terlewat karena perangkat tidak aktif
 - **THEN** kiosk menjalankan sinkronisasi pada kesempatan berikutnya tanpa menunggu satu jam penuh
+
+#### Scenario: Sync saat video diputar
+
+- **WHEN** sinkronisasi selesai saat video aktif diputar dan item aktif masih ada
+- **THEN** video tetap diputar sampai selesai lalu lanjut tanpa stall
+
+#### Scenario: Sync mengganti daftar
+
+- **WHEN** sinkronisasi mengganti daftar dan item aktif tidak lagi ada
+- **THEN** kiosk pindah ke slide pertama daftar baru dan menjadwalkan ulang timer
+
+#### Scenario: Sync gagal saat video diputar
+
+- **WHEN** sinkronisasi gagal saat video diputar
+- **THEN** daftar lama tetap dipakai dan jadwal video tidak berubah
 
 ### Requirement: Unduhan media lokal
 
@@ -118,7 +133,7 @@ Kiosk SHALL menghapus item database dan file lokal yang tidak lagi ada di daftar
 
 ### Requirement: Pemutaran slide image dan video
 
-Layar idle SHALL menampilkan slide sesuai `media_type`; image SHALL tampil selama 12 detik, video SHALL diputar penuh, dan carousel SHALL berlanjut ke slide berikutnya secara berurutan dan berulang.
+Layar idle SHALL menampilkan slide sesuai `media_type`; image API SHALL tampil selama 12 detik, video SHALL diputar penuh, dan carousel SHALL berlanjut berurutan dan berulang. Item `welcome_media` config yang memuat `duration_ms` memakai durasi tersebut; item API tanpa durasi memakai 12 detik.
 
 #### Scenario: Slide image
 
@@ -144,6 +159,11 @@ Layar idle SHALL menampilkan slide sesuai `media_type`; image SHALL tampil selam
 
 - **WHEN** file media slide gagal dibuka
 - **THEN** kiosk menampilkan fallback poster/placeholder dan melanjutkan ke slide berikutnya setelah batas waktu kegagalan
+
+#### Scenario: Durasi config dihormati
+
+- **WHEN** slide berasal dari `welcome_media` config dengan `duration_ms` 8000
+- **THEN** kiosk menampilkan image selama 8 detik, bukan 12 detik
 
 ### Requirement: Penyimpanan lokal aman
 

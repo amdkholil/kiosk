@@ -31,6 +31,7 @@ class KioskApp extends StatelessWidget {
     this.onOpenConfig,
     this.onCloseConfig,
     this.onRestart,
+    this.onCameraRetry,
   });
 
   final KioskCubit cubit;
@@ -45,6 +46,7 @@ class KioskApp extends StatelessWidget {
   final VoidCallback? onOpenConfig;
   final Future<void> Function()? onCloseConfig;
   final Future<void> Function()? onRestart;
+  final Future<void> Function()? onCameraRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +72,7 @@ class KioskApp extends StatelessWidget {
             onOpenConfig: onOpenConfig,
             onCloseConfig: onCloseConfig,
             onRestart: onRestart,
+            onCameraRetry: onCameraRetry,
           ),
         ),
       ),

@@ -171,9 +171,13 @@ class MediaCubit extends Cubit<MediaState> {
       return;
     }
     if (item.kind == MediaKind.image) {
-      _timer = Timer(imageDuration, () {
-        unawaited(next());
-      });
+      final duration = item.duration;
+      _timer = Timer(
+        duration > Duration.zero ? duration : imageDuration,
+        () {
+          unawaited(next());
+        },
+      );
       return;
     }
     unawaited(_waitForVideoCompletion(item, token));
@@ -188,7 +192,11 @@ class MediaCubit extends Cubit<MediaState> {
     if (isClosed || token != _playbackToken || !state.playing) {
       return;
     }
-    if (!identical(state.current, item)) {
+    final currentItem = state.current;
+    if (currentItem == null) {
+      return;
+    }
+    if (currentItem.source != item.source || currentItem.kind != item.kind) {
       return;
     }
     unawaited(next());
@@ -241,6 +249,9 @@ class MediaCubit extends Cubit<MediaState> {
     }
     if (wasPlaying && !keepCurrent) {
       await _openCurrent();
+      _schedule();
+    } else if (wasPlaying && keepCurrent) {
+      _playbackToken++;
       _schedule();
     }
   }

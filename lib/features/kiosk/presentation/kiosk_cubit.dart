@@ -26,6 +26,7 @@ class KioskCubit extends Cubit<KioskState> {
     required this.gate,
     required this.shadowRecorder,
     this.autoReturnEnabled = true,
+    this.verifyTimeout = const Duration(seconds: 60),
   }) : super(const KioskState());
 
   final AppConfig config;
@@ -35,11 +36,14 @@ class KioskCubit extends Cubit<KioskState> {
   final MultiFrameGate gate;
   final ShadowModeRecorder shadowRecorder;
   final bool autoReturnEnabled;
+  final Duration verifyTimeout;
 
   final KioskStateMachine _machine = KioskStateMachine();
   final TimestampFormatter _formatter = const TimestampFormatter();
   Timer? _autoReturnTimer;
+  Timer? _verifyTimer;
   CancellationToken? _activeScanToken;
+  int _sessionId = 0;
 
   KioskPhase get phase => state.phase;
   bool get isBusy => state.isBusy;
@@ -58,6 +62,8 @@ class KioskCubit extends Cubit<KioskState> {
       return;
     }
     _cancelAutoReturn();
+    _cancelVerifyTimer();
+    _sessionId++;
     if (!_machine.canHandle(KioskEvent.qrScanned)) {
       _machine.reset();
     }
@@ -87,8 +93,10 @@ class KioskCubit extends Cubit<KioskState> {
       }
       if (detail.canCheckin) {
         _machine.handle(KioskEvent.verifySucceededCheckin);
+        _scheduleVerifyTimer();
       } else if (detail.canCheckout) {
         _machine.handle(KioskEvent.verifySucceededCheckout);
+        _scheduleVerifyTimer();
       } else {
         _machine.handle(KioskEvent.verifyDenied);
         _scheduleAutoReturn();
@@ -127,6 +135,7 @@ class KioskCubit extends Cubit<KioskState> {
 
   void requestCheckin() {
     if (_machine.handle(KioskEvent.checkinRequested)) {
+      _cancelVerifyTimer();
       gate.clear();
       _emit(
         state.copyWith(
@@ -140,6 +149,7 @@ class KioskCubit extends Cubit<KioskState> {
 
   void requestCheckout() {
     if (_machine.handle(KioskEvent.checkoutRequested)) {
+      _cancelVerifyTimer();
       gate.clear();
       _emit(
         state.copyWith(
@@ -163,6 +173,7 @@ class KioskCubit extends Cubit<KioskState> {
     if (!_machine.handle(KioskEvent.captureCompleted)) {
       return;
     }
+    _cancelVerifyTimer();
     _emit(
       state.copyWith(phase: _machine.phase, pendingPhotoBase64: photoBase64),
     );
@@ -242,6 +253,7 @@ class KioskCubit extends Cubit<KioskState> {
     }
     gate.clear();
     _machine.handle(KioskEvent.validationFailed);
+    _scheduleVerifyTimer();
     _emit(
       state.copyWith(
         phase: _machine.phase,
@@ -294,14 +306,21 @@ class KioskCubit extends Cubit<KioskState> {
   }
 
   Future<void> _submit(StatusUpdate update, KioskAction action) async {
+    final session = _sessionId;
     try {
       await crmClient.updateStatus(update);
+      if (session != _sessionId || isClosed) {
+        return;
+      }
       _machine.handle(KioskEvent.submitSucceeded);
-      _scheduleAutoReturn();
+      _scheduleAutoReturn(session);
       _emit(state.copyWith(phase: _machine.phase, lastAction: action));
     } on CrmException catch (error) {
+      if (session != _sessionId || isClosed) {
+        return;
+      }
       _machine.handle(KioskEvent.submitFailed);
-      _scheduleAutoReturn();
+      _scheduleAutoReturn(session);
       _emit(
         state.copyWith(
           phase: _machine.phase,
@@ -310,8 +329,11 @@ class KioskCubit extends Cubit<KioskState> {
         ),
       );
     } catch (error) {
+      if (session != _sessionId || isClosed) {
+        return;
+      }
       _machine.handle(KioskEvent.submitFailed);
-      _scheduleAutoReturn();
+      _scheduleAutoReturn(session);
       _emit(
         state.copyWith(
           phase: _machine.phase,
@@ -328,12 +350,18 @@ class KioskCubit extends Cubit<KioskState> {
     _emit(state.copyWith(phase: _machine.phase, errorMessage: message));
   }
 
-  void _scheduleAutoReturn() {
+  void _scheduleAutoReturn([int? session]) {
     if (!autoReturnEnabled) {
       return;
     }
+    final current = session ?? _sessionId;
     _autoReturnTimer?.cancel();
-    _autoReturnTimer = Timer(config.idleTimeout, reset);
+    _autoReturnTimer = Timer(config.idleTimeout, () {
+      if (current != _sessionId) {
+        return;
+      }
+      reset();
+    });
   }
 
   void _cancelAutoReturn() {
@@ -341,8 +369,32 @@ class KioskCubit extends Cubit<KioskState> {
     _autoReturnTimer = null;
   }
 
+  void _scheduleVerifyTimer() {
+    if (!autoReturnEnabled) {
+      return;
+    }
+    final current = _sessionId;
+    _verifyTimer?.cancel();
+    _verifyTimer = Timer(verifyTimeout, () {
+      if (current != _sessionId) {
+        return;
+      }
+      if (phase == KioskPhase.checkinReady ||
+          phase == KioskPhase.checkoutReady) {
+        reset();
+      }
+    });
+  }
+
+  void _cancelVerifyTimer() {
+    _verifyTimer?.cancel();
+    _verifyTimer = null;
+  }
+
   void reset() {
     _cancelAutoReturn();
+    _cancelVerifyTimer();
+    _sessionId++;
     _activeScanToken?.cancel();
     _activeScanToken = null;
     _machine.reset();
@@ -391,6 +443,7 @@ class KioskCubit extends Cubit<KioskState> {
   @override
   Future<void> close() {
     _cancelAutoReturn();
+    _cancelVerifyTimer();
     _activeScanToken?.cancel();
     _activeScanToken = null;
     return super.close();

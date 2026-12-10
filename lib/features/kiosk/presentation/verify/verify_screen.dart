@@ -19,6 +19,8 @@ class VerifyScreen extends StatelessWidget {
     required this.onAction,
     this.cameraPreview,
     this.cameraReady = false,
+    this.cameraError,
+    this.onCameraRetry,
     this.onClose,
     this.hideAction = false,
     this.onCancel,
@@ -32,6 +34,8 @@ class VerifyScreen extends StatelessWidget {
   final VoidCallback onAction;
   final Widget? cameraPreview;
   final bool cameraReady;
+  final String? cameraError;
+  final Future<void> Function()? onCameraRetry;
   final VoidCallback? onClose;
   final bool hideAction;
   final VoidCallback? onCancel;
@@ -102,6 +106,8 @@ class VerifyScreen extends StatelessWidget {
           child: _CameraPanel(
             preview: cameraPreview,
             ready: cameraReady,
+            errorMessage: cameraError,
+            onRetry: onCameraRetry,
             faceMonitor: faceMonitor,
           ),
         ),
@@ -181,11 +187,15 @@ class _CameraPanel extends StatelessWidget {
   const _CameraPanel({
     required this.preview,
     required this.ready,
+    this.errorMessage,
+    this.onRetry,
     this.faceMonitor,
   });
 
   final Widget? preview;
   final bool ready;
+  final String? errorMessage;
+  final Future<void> Function()? onRetry;
   final FaceMonitor? faceMonitor;
 
   @override
@@ -321,7 +331,9 @@ class _CameraPanel extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: Text(
-                ready ? 'Center your face in the oval' : 'Camera not ready',
+                ready
+                    ? 'Center your face in the oval'
+                    : (errorMessage ?? 'Camera not ready'),
                 key: const Key('verify-camera-status'),
                 style: KioskText.style(
                   size: 14,
@@ -330,6 +342,14 @@ class _CameraPanel extends StatelessWidget {
               ),
             ),
           ),
+          if (!ready && onRetry != null)
+            Positioned(
+              left: 274,
+              bottom: 72,
+              width: 140,
+              height: 40,
+              child: _RetryButton(onRetry: onRetry!),
+            ),
         ],
       ),
     );
@@ -515,6 +535,28 @@ class _CameraBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RetryButton extends StatelessWidget {
+  const _RetryButton({required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      key: const Key('camera-retry'),
+      onPressed: () => onRetry(),
+      style: FilledButton.styleFrom(
+        backgroundColor: KioskColors.amber,
+        foregroundColor: Colors.black,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KioskRadii.pill),
+        ),
+      ),
+      child: const Text('Coba lagi'),
     );
   }
 }

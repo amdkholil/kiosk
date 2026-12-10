@@ -54,12 +54,20 @@ class UvcCameraService implements CameraService {
       final devices = await _camera.listUsbDevices();
       debugPrint('UVC devices found: ${devices.length}');
       if (devices.isEmpty) {
-        _errorMessage = 'Camera not found';
+        _errorMessage =
+            'Kamera USB tidak ditemukan. Pastikan kamera terpasang lalu tekan Coba lagi.';
         debugPrint('UVC init failed: $_errorMessage');
         return;
       }
 
-      final index = config.cameraIndex.clamp(0, devices.length - 1).toInt();
+      final maxIndex = devices.length - 1;
+      if (config.cameraIndex < 0 || config.cameraIndex > maxIndex) {
+        debugPrint(
+          'UVC camera_index ${config.cameraIndex} di luar jangkauan '
+          '0..$maxIndex, memakai ${config.cameraIndex.clamp(0, maxIndex)}.',
+        );
+      }
+      final index = config.cameraIndex.clamp(0, maxIndex).toInt();
       final device = devices[index];
       if (!device.hasPermission) {
         _errorMessage =
@@ -108,11 +116,12 @@ class UvcCameraService implements CameraService {
       debugPrint('UVC init failed: $_errorMessage');
       await _cleanupResources();
     } on PlatformException catch (error) {
-      _errorMessage = 'Camera error: ${error.message ?? error.code}';
+      _errorMessage =
+          'Kamera error: ${error.message ?? error.code}. Coba lagi atau restart aplikasi.';
       debugPrint('UVC init failed: $_errorMessage');
       await _cleanupResources();
     } catch (error) {
-      _errorMessage = 'Camera error: $error';
+      _errorMessage = 'Kamera error: $error. Coba lagi.';
       debugPrint('UVC init failed: $_errorMessage');
       await _cleanupResources();
     } finally {
@@ -121,6 +130,14 @@ class UvcCameraService implements CameraService {
         _notifier.notify();
       }
     }
+  }
+
+  /// Coba inisialisasi ulang. Aman dipanggil berulang dari UI atau backoff.
+  Future<void> retry() async {
+    if (_disposed || _ready || _initializing) {
+      return;
+    }
+    await initialize();
   }
 
   @override
@@ -235,16 +252,16 @@ class UvcCameraService implements CameraService {
   String _describeUvcError(UvcException error) {
     switch (error.code) {
       case UvcErrorCode.access:
-        return 'Akses kamera USB ditolak. Periksa izin udev untuk kamera.';
+        return 'Akses kamera USB ditolak. Periksa izin udev untuk kamera lalu coba lagi.';
       case UvcErrorCode.noDevice:
-        return 'Kamera USB tidak ditemukan atau sudah dicabut.';
+        return 'Kamera USB tidak ditemukan atau sudah dicabut. Pasang kembali lalu coba lagi.';
       case UvcErrorCode.busy:
-        return 'Kamera sedang dipakai aplikasi lain.';
+        return 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi lain lalu coba lagi.';
       case UvcErrorCode.timeout:
-        return 'Kamera tidak merespons.';
+        return 'Kamera tidak merespons. Cabut-pasang kamera lalu coba lagi.';
       default:
         final detail = error.message.isEmpty ? error.code.name : error.message;
-        return 'Camera error: $detail';
+        return 'Kamera error: $detail. Coba lagi.';
     }
   }
 

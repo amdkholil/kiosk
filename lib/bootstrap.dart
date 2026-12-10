@@ -15,6 +15,7 @@ import 'features/camera/data/uvc_camera_service.dart';
 import 'features/camera/domain/camera_backend.dart';
 import 'features/camera/domain/camera_service.dart';
 import 'features/face/data/demo_face_detector.dart';
+import 'features/face/data/isolate_face_detector.dart';
 import 'features/face/data/tflite_face_detector.dart';
 import 'features/face/data/tflite_lower_face_classifier.dart';
 import 'features/face/domain/capture_flow.dart';
@@ -71,7 +72,7 @@ class KioskServices {
     };
     faceDetector = backend == CameraBackend.demo
         ? const DemoFaceDetector()
-        : TfliteFaceDetector();
+        : IsolateFaceDetector();
     maskClassifier = TfliteLowerFaceClassifier();
     captureFlow = CaptureFlow(
       cubit: cubit,
@@ -104,8 +105,52 @@ class KioskServices {
 
   void start() {
     unawaited(media.start());
-    unawaited(cameraService.initialize());
+    unawaited(_startCameraWithRetry());
     _startSerialIfConfigured();
+  }
+
+  Future<void> _startCameraWithRetry() async {
+    await cameraService.initialize();
+    if (cameraService.isReady) {
+      return;
+    }
+    const delays = <Duration>[
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+      Duration(seconds: 15),
+    ];
+    for (final delay in delays) {
+      await Future<void>.delayed(delay);
+      if (cameraService.isReady) {
+        return;
+      }
+      final svc = cameraService;
+      try {
+        if (svc is UvcCameraService) {
+          await svc.retry();
+        } else {
+          await svc.initialize();
+        }
+      } catch (_) {
+        // Pesan error sudah tersedia via cameraService.errorMessage.
+      }
+      if (cameraService.isReady) {
+        return;
+      }
+    }
+  }
+
+  Future<void> retryCamera() async {
+    final svc = cameraService;
+    try {
+      if (svc is UvcCameraService) {
+        await svc.retry();
+      } else {
+        await svc.initialize();
+      }
+    } catch (_) {
+      // Biarkan errorMessage yang bicara ke UI.
+    }
   }
 
   void _startSerialIfConfigured() {
@@ -150,6 +195,12 @@ class KioskServices {
     final serial = _serialInput;
     if (serial != null) {
       await _startSerial(serial);
+      if (!serial.isOpen) {
+        debugPrint(
+          'Scanner serial $serial.portName belum aktif setelah config ditutup; '
+          'input manual/HID tetap tersedia.',
+        );
+      }
     }
     _serialSubscription?.resume();
   }
@@ -170,6 +221,8 @@ class KioskServices {
     await audio.dispose();
     final detector = faceDetector;
     if (detector is TfliteFaceDetector) {
+      await detector.dispose();
+    } else if (detector is IsolateFaceDetector) {
       await detector.dispose();
     }
     await maskClassifier.dispose();
@@ -219,6 +272,7 @@ class _KioskRootState extends State<KioskRoot> {
     onOpenConfig: _services.openConfig,
     onCloseConfig: _services.closeConfig,
     onRestart: _restartApp,
+    onCameraRetry: _services.retryCamera,
   );
   Future<void> _restartApp() async {
     try {

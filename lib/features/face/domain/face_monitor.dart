@@ -71,6 +71,13 @@ class FaceMonitor extends ChangeNotifier {
     _setState(const LiveFaceState());
   }
 
+  /// Jeda loop tanpa mereset hasil terakhir (dipakai saat capture berjalan).
+  void pause() {
+    _running = false;
+    _timer?.cancel();
+    _timer = null;
+  }
+
   Future<void> _tick() async {
     if (!_running || _processing || _disposed) {
       return;

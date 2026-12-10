@@ -41,6 +41,7 @@ class KioskShell extends StatelessWidget {
     this.onOpenConfig,
     this.onCloseConfig,
     this.onRestart,
+    this.onCameraRetry,
   });
 
   final KioskCubit cubit;
@@ -54,15 +55,40 @@ class KioskShell extends StatelessWidget {
   final VoidCallback? onOpenConfig;
   final Future<void> Function()? onCloseConfig;
   final Future<void> Function()? onRestart;
+  final Future<void> Function()? onCameraRetry;
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<KioskCubit, KioskState, KioskState>(
-      bloc: cubit,
-      selector: (state) => state,
-      builder: (context, state) {
-        final cameraPreview = cameraService?.buildPreview();
-        final cameraReady = cameraService?.isReady ?? false;
+    final camera = cameraService;
+    if (camera == null) {
+      return BlocSelector<KioskCubit, KioskState, KioskState>(
+        bloc: cubit,
+        selector: (state) => state,
+        builder: (context, state) => _buildContent(context, state, null, false),
+      );
+    }
+    return ListenableBuilder(
+      listenable: camera.listenable,
+      builder: (context, _) {
+        return BlocSelector<KioskCubit, KioskState, KioskState>(
+          bloc: cubit,
+          selector: (state) => state,
+          builder: (context, state) {
+            final cameraPreview = camera.buildPreview();
+            final cameraReady = camera.isReady;
+            return _buildContent(context, state, cameraPreview, cameraReady);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    KioskState state,
+    Widget? cameraPreview,
+    bool cameraReady,
+  ) {
         final modal = _modalFor(state);
         final showIdleInput =
             state.phase == KioskPhase.idle && cubit.config.manualEntryEnabled;
@@ -96,8 +122,6 @@ class KioskShell extends StatelessWidget {
             ),
           ),
         );
-      },
-    );
   }
 
   Widget _hiddenInput({
@@ -174,6 +198,12 @@ class KioskShell extends StatelessWidget {
         state.phase == KioskPhase.checkinReady ||
         state.phase == KioskPhase.capturing ||
         state.phase == KioskPhase.validating;
+    final monitor = showLiveFace ? faceMonitor : null;
+    if (state.phase == KioskPhase.capturing) {
+      monitor?.pause();
+    } else if (monitor != null) {
+      monitor.start();
+    }
     final verify = VerifyScreen(
       embedded: true,
       visitor: visitor,
@@ -181,7 +211,9 @@ class KioskShell extends StatelessWidget {
       onAction: isCheckout ? cubit.requestCheckout : cubit.requestCheckin,
       cameraPreview: cameraPreview,
       cameraReady: cameraReady,
-      faceMonitor: showLiveFace ? faceMonitor : null,
+      cameraError: cameraService?.errorMessage,
+      onCameraRetry: onCameraRetry,
+      faceMonitor: monitor,
       hideAction: !showAction,
       onCancel: cubit.reset,
       overlay: state.phase == KioskPhase.validating
