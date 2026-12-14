@@ -11,6 +11,10 @@
   - `fvm flutter analyze --no-pub`: No issues found
   - `fvm flutter test --no-pub`: 284 pass, 0 fail (file debug sudah dihapus)
   - `openspec validate audit-runtime-bugs --strict`: valid
+- Hasil verifikasi pasca-fix (`mask-in-worker`, isolate penuh):
+  - `fvm flutter analyze --no-pub`: No issues found
+  - `fvm flutter test --no-pub`: 289 pass, 0 fail (284 awal + 3 isolate + 2 mask-protokol)
+  - `openspec validate mask-in-worker --strict`: valid (skip_specs, nol delta)
 - Change: `openspec/changes/audit-runtime-bugs` (proposal + 3 delta spec + design + tasks 11/11)
 
 > Cara pakai: centang `[x]` jika sudah fixed + verified. Jangan hapus baris temuan.

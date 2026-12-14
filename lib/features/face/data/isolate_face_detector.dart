@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart' as tfl;
 
 import '../domain/blaze_face_post_processor.dart';
@@ -11,7 +12,9 @@ import '../domain/eye_visibility.dart';
 import '../domain/face_landmark_detector.dart';
 import '../domain/face_observation.dart';
 import '../domain/gray_image.dart';
+import '../domain/lower_face_classifier.dart';
 import 'tflite_face_detector.dart';
+import 'tflite_lower_face_classifier.dart';
 
 /// Detektor wajah yang menjalankan inferensi TFLite di worker isolate.
 ///
@@ -20,13 +23,20 @@ import 'tflite_face_detector.dart';
 /// sendiri. Preprocess, invoke, dan NMS decode berjalan di worker; main
 /// isolate hanya membangun [FaceObservation] dari hasil ringan.
 ///
-/// Jika spawn isolate gagal, otomatis fallback ke [TfliteFaceDetector]
+/// [detect] memakai frame gray siap pakai (loop live, tanpa mask).
+/// [detectPhoto] memakai JPEG bytes: worker decode sekali lalu turunkan gray
+/// (BlazeFace) + RGB (mask) dari hasil yang sama, sehingga main isolate tidak
+/// decode dan tidak invoke apa pun di jalur capture.
+///
+/// Jika spawn isolate gagal, otomatis fallback ke detector + classifier
 /// langsung (perilaku lama) agar kiosk tetap berjalan.
 class IsolateFaceDetector implements FaceLandmarkDetector {
   IsolateFaceDetector({
     this.modelAsset = 'assets/models/face_detection_short_range.tflite',
     this.scoreThreshold = 0.5,
     this.iouThreshold = 0.3,
+    this.maskModelAsset = 'assets/models/face_mask.tflite',
+    this.maskThreshold = 0.6,
     this.eyeHeuristic = const EyeVisibilityHeuristic(),
     this.requestTimeout = const Duration(seconds: 10),
   });
@@ -34,6 +44,8 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
   final String modelAsset;
   final double scoreThreshold;
   final double iouThreshold;
+  final String maskModelAsset;
+  final double maskThreshold;
   final EyeVisibilityHeuristic eyeHeuristic;
   final Duration requestTimeout;
 
@@ -42,7 +54,8 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
   ReceivePort? _handshakePort;
   Future<void>? _loading;
   Future<void> _tail = Future<void>.value();
-  TfliteFaceDetector? _fallback;
+  TfliteFaceDetector? _fallbackDetect;
+  TfliteLowerFaceClassifier? _fallbackMask;
   bool _disposed = false;
 
   @override
@@ -51,6 +64,18 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
       throw StateError('IsolateFaceDetector sudah di-dispose');
     }
     return _enqueue(() => _detect(image));
+  }
+
+  /// Deteksi + klasifikasi masker dari JPEG bytes untuk jalur capture.
+  ///
+  /// Observasi yang dikembalikan sudah memuat `lowerFaceVisibility`
+  /// (null bila wajah tak terdeteksi atau masker tak dapat dinilai,
+  /// sama seperti jalur lama).
+  Future<FaceObservation> detectPhoto(Uint8List jpegBytes) {
+    if (_disposed) {
+      throw StateError('IsolateFaceDetector sudah di-dispose');
+    }
+    return _enqueue(() => _detectPhoto(jpegBytes));
   }
 
   /// Antrekan FIFO: interpreter worker hanya melayani satu request.
@@ -64,7 +89,7 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
 
   Future<FaceObservation> _detect(GrayImage image) async {
     await _ensureReady();
-    final fallback = _fallback;
+    final fallback = _fallbackDetect;
     if (fallback != null) {
       return fallback.detect(image);
     }
@@ -92,6 +117,87 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
     } finally {
       reply.close();
     }
+  }
+
+  Future<FaceObservation> _detectPhoto(Uint8List jpegBytes) async {
+    await _ensureReady();
+    final fallbackDetect = _fallbackDetect;
+    final fallbackMask = _fallbackMask;
+    if (fallbackDetect != null) {
+      return _fallbackPhoto(fallbackDetect, fallbackMask, jpegBytes);
+    }
+    final worker = _workerPort;
+    if (worker == null) {
+      throw FaceDetectorUnavailableException('Worker wajah belum siap');
+    }
+    final reply = ReceivePort();
+    try {
+      worker.send(<String, Object?>{
+        'reply': reply.sendPort,
+        'jpeg': TransferableTypedData.fromList(<Uint8List>[jpegBytes]),
+      });
+      final raw = await reply.first.timeout(
+        requestTimeout,
+        onTimeout: () => throw TimeoutException('Inferensi foto timeout'),
+      );
+      final map = raw as Map;
+      if (map['error'] != null) {
+        throw FaceDetectorUnavailableException(map['error'].toString());
+      }
+      return _toPhotoObservation(map);
+    } on TimeoutException {
+      throw FaceDetectorUnavailableException(
+        'Deteksi foto timeout setelah ${requestTimeout.inSeconds}s',
+      );
+    } finally {
+      reply.close();
+    }
+  }
+
+  /// Alur fallback: sama persis dengan jalur lama (decode + mask di main).
+  Future<FaceObservation> _fallbackPhoto(
+    TfliteFaceDetector detector,
+    TfliteLowerFaceClassifier? classifier,
+    Uint8List jpegBytes,
+  ) async {
+    final decoded = img.decodeImage(jpegBytes);
+    if (decoded == null) {
+      throw FaceDetectorUnavailableException('Gagal decode foto');
+    }
+    var observation = await detector.detect(_grayFrom(decoded));
+    final box = observation.box;
+    final mask = classifier;
+    if (mask != null && observation.faceDetected && box != null) {
+      try {
+        final classification = await mask.classifyRgb(
+          rgb: decoded.getBytes(order: img.ChannelOrder.rgb),
+          width: decoded.width,
+          height: decoded.height,
+          box: box,
+        );
+        observation = observation.withLowerFaceVisibility(
+          classification.visibility,
+        );
+      } catch (_) {
+        // Masker opsional; gate akan memberi peringatan bila tidak tersedia.
+      }
+    }
+    return observation;
+  }
+
+  GrayImage _grayFrom(img.Image decoded) {
+    final pixels = Uint8List(decoded.width * decoded.height);
+    final rgb = decoded.getBytes(order: img.ChannelOrder.rgb);
+    for (var i = 0; i < pixels.length; i++) {
+      pixels[i] = (0.299 * rgb[i * 3] + 0.587 * rgb[i * 3 + 1] + 0.114 * rgb[i * 3 + 2])
+          .round()
+          .clamp(0, 255);
+    }
+    return GrayImage(
+      width: decoded.width,
+      height: decoded.height,
+      pixels: pixels,
+    );
   }
 
   FaceObservation _toObservation(GrayImage image, Map raw) {
@@ -125,16 +231,49 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
     );
   }
 
+  FaceObservation _toPhotoObservation(Map raw) {
+    if (raw['faceDetected'] != true) {
+      return const FaceObservation(faceDetected: false);
+    }
+    NormalizedPoint point(List values) => NormalizedPoint(
+      (values[0] as num).toDouble(),
+      (values[1] as num).toDouble(),
+    );
+    final box = (raw['box'] as List).map((v) => (v as num).toDouble()).toList();
+    final maskIndex = (raw['maskLabel'] as num?)?.toInt();
+    final maskLabel =
+        maskIndex == null ? null : MaskLabel.values[maskIndex.clamp(0, 2)];
+    return FaceObservation(
+      faceDetected: true,
+      detectionConfidence: (raw['score'] as num).toDouble(),
+      faceSizeRatio: (raw['sizeRatio'] as num).toDouble(),
+      box: NormalizedBox(
+        left: box[0],
+        top: box[1],
+        right: box[2],
+        bottom: box[3],
+      ),
+      leftEye: point(raw['leftEye'] as List),
+      rightEye: point(raw['rightEye'] as List),
+      nose: point(raw['nose'] as List),
+      mouth: point(raw['mouth'] as List),
+      leftEyeContrast: (raw['leftContrast'] as num?)?.toDouble(),
+      rightEyeContrast: (raw['rightContrast'] as num?)?.toDouble(),
+      lowerFaceVisibility: visibilityForMaskLabel(maskLabel),
+    );
+  }
+
   Future<void> _ensureReady() {
     return _loading ??= _init();
   }
 
   Future<void> _init() async {
-    if (_fallback != null || _workerPort != null) {
+    if (_fallbackDetect != null || _workerPort != null) {
       return;
     }
     try {
-      final bytes = await rootBundle.load(modelAsset);
+      final blazeBytes = await rootBundle.load(modelAsset);
+      final maskBytes = await rootBundle.load(maskModelAsset);
       final handshake = ReceivePort();
       _handshakePort = handshake;
       final isolate = await Isolate.spawn(_faceWorkerEntry, handshake.sendPort);
@@ -151,10 +290,14 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
           'reply': ready.sendPort,
           'type': 'init',
           'model': TransferableTypedData.fromList(
-            <Uint8List>[bytes.buffer.asUint8List()],
+            <Uint8List>[blazeBytes.buffer.asUint8List()],
+          ),
+          'maskModel': TransferableTypedData.fromList(
+            <Uint8List>[maskBytes.buffer.asUint8List()],
           ),
           'scoreThreshold': scoreThreshold,
           'iouThreshold': iouThreshold,
+          'maskThreshold': maskThreshold,
         });
         final result = await ready.first.timeout(
           const Duration(seconds: 30),
@@ -168,11 +311,12 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
       _workerPort = first;
     } catch (_) {
       await _killWorker();
-      _fallback = TfliteFaceDetector(
+      _fallbackDetect = TfliteFaceDetector(
         scoreThreshold: scoreThreshold,
         iouThreshold: iouThreshold,
         eyeHeuristic: eyeHeuristic,
       );
+      _fallbackMask = TfliteLowerFaceClassifier();
     }
   }
 
@@ -187,22 +331,30 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
   Future<void> dispose() async {
     _disposed = true;
     await _killWorker();
-    await _fallback?.dispose();
-    _fallback = null;
+    await _fallbackDetect?.dispose();
+    _fallbackDetect = null;
+    await _fallbackMask?.dispose();
+    _fallbackMask = null;
   }
 }
 
 /// Entry worker: hidup selama aplikasi, melayani satu request per waktu.
 ///
-/// Pesan init: `{reply, type: 'init', model, scoreThreshold, iouThreshold}`.
-/// Pesan detect: `{reply, pixels, width, height}`.
+/// Pesan init: `{reply, type: 'init', model, maskModel, scoreThreshold,
+/// iouThreshold, maskThreshold}`.
+/// Pesan detect gray: `{reply, pixels, width, height}` (loop live).
+/// Pesan detect foto: `{reply, jpeg}` (jalur capture, termasuk mask).
 void _faceWorkerEntry(SendPort mainPort) {
   final inbox = ReceivePort();
   mainPort.send(inbox.sendPort);
   tfl.Interpreter? interpreter;
+  tfl.Interpreter? maskInterpreter;
   var inputSize = 128;
+  var maskInputSize = 224;
+  var maskIsUint8 = false;
   var scoreThreshold = 0.5;
   var iouThreshold = 0.3;
+  var maskThreshold = 0.6;
 
   Float32List preprocess(GrayImage image, _Letterbox layout) {
     final size = layout.inputSize;
@@ -228,6 +380,119 @@ void _faceWorkerEntry(SendPort mainPort) {
     return input;
   }
 
+  Map<String, Object?> detectFaces(GrayImage image) {
+    final active = interpreter;
+    if (active == null) {
+      throw StateError('Interpreter belum di-init');
+    }
+    final layout = _Letterbox.forImage(image, inputSize);
+    final input = preprocess(image, layout);
+    final outputTensors = active.getOutputTensors();
+    final outputs = <int, Object>{
+      for (var i = 0; i < outputTensors.length; i++)
+        i: _zeros(outputTensors[i].shape),
+    };
+    active.runForMultipleInputs(<Object>[_shapeInput(input, inputSize)], outputs);
+    final regressorIndex = _tensorIndex(active, 'regressors', 0);
+    final classificatorIndex = _tensorIndex(active, 'classificators', 1);
+    final faces = BlazeFacePostProcessor(
+      scoreThreshold: scoreThreshold,
+      iouThreshold: iouThreshold,
+    ).decode(
+      regressors: _flatten(outputs[regressorIndex]),
+      classificators: _flatten(outputs[classificatorIndex]),
+      inputSize: inputSize,
+    );
+    if (faces.isEmpty) {
+      return <String, Object?>{'faceDetected': false};
+    }
+    final face = faces.reduce(
+      (a, b) => b.box.area > a.box.area ? b : a,
+    );
+    final box = layout.mapBox(face.box);
+    final keypoints = face.keypoints.map(layout.mapPoint).toList();
+    return <String, Object?>{
+      'faceDetected': true,
+      'score': face.score,
+      'sizeRatio': box.width * box.height,
+      'box': <double>[box.left, box.top, box.right, box.bottom],
+      'leftEye': <double>[keypoints[0].x, keypoints[0].y],
+      'rightEye': <double>[keypoints[1].x, keypoints[1].y],
+      'nose': <double>[keypoints[2].x, keypoints[2].y],
+      'mouth': <double>[keypoints[3].x, keypoints[3].y],
+    };
+  }
+
+  /// Klasifikasi masker dari citra RGB penuh + box ternormalisasi.
+  /// Cerminan `TfliteLowerFaceClassifier.classifyRgb`.
+  Map<String, Object?> classifyMask(img.Image rgb, NormalizedBox box) {
+    final mask = maskInterpreter;
+    if (mask == null) {
+      return <String, Object?>{'maskLabel': null, 'maskConfidence': 0.0};
+    }
+    const margin = 0.2;
+    final left = (box.left - margin).clamp(0.0, 1.0);
+    final top = (box.top - margin).clamp(0.0, 1.0);
+    final right = (box.right + margin).clamp(0.0, 1.0);
+    final bottom = (box.bottom + margin).clamp(0.0, 1.0);
+    final x = (left * rgb.width).floor();
+    final y = (top * rgb.height).floor();
+    final cropWidth = ((right - left) * rgb.width).round();
+    final cropHeight = ((bottom - top) * rgb.height).round();
+    if (cropWidth < 8 || cropHeight < 8) {
+      return <String, Object?>{'maskLabel': null, 'maskConfidence': 0.0};
+    }
+    final cropped = img.copyCrop(
+      rgb,
+      x: x,
+      y: y,
+      width: cropWidth,
+      height: cropHeight,
+    );
+    final resized = img.copyResize(
+      cropped,
+      width: maskInputSize,
+      height: maskInputSize,
+      interpolation: img.Interpolation.linear,
+    );
+    final pixels = resized.getBytes(order: img.ChannelOrder.rgb);
+    final input = List<Object>.generate(
+      1,
+      (_) => List<List<Object>>.generate(
+        maskInputSize,
+        (row) => List<Object>.generate(maskInputSize, (col) {
+          final offset = (row * maskInputSize + col) * 3;
+          return <Object>[
+            for (var channel = 0; channel < 3; channel++)
+              maskIsUint8
+                  ? pixels[offset + channel]
+                  : pixels[offset + channel].toDouble(),
+          ];
+        }),
+      ),
+    );
+    final output = List<List<double>>.generate(
+      1,
+      (_) => List<double>.filled(3, 0),
+    );
+    mask.run(input, output);
+    final probabilities = output.first;
+    var bestIndex = 0;
+    for (var index = 1; index < probabilities.length; index++) {
+      if (probabilities[index] > probabilities[bestIndex]) {
+        bestIndex = index;
+      }
+    }
+    final confidence = probabilities[bestIndex];
+    if (confidence < maskThreshold) {
+      return <String, Object?>{'maskLabel': null, 'maskConfidence': confidence};
+    }
+    return <String, Object?>{
+      'maskLabel': bestIndex.clamp(0, 2),
+      'maskConfidence': confidence,
+    };
+  }
+
   inbox.listen((message) {
     if (message is! Map) {
       return;
@@ -239,13 +504,17 @@ void _faceWorkerEntry(SendPort mainPort) {
     try {
       if (message['type'] == 'init') {
         final transfer = message['model'];
-        if (transfer is! TransferableTypedData) {
+        final maskTransfer = message['maskModel'];
+        if (transfer is! TransferableTypedData ||
+            maskTransfer is! TransferableTypedData) {
           throw StateError('Model bytes tidak valid');
         }
         scoreThreshold =
             (message['scoreThreshold'] as num?)?.toDouble() ?? 0.5;
         iouThreshold = (message['iouThreshold'] as num?)?.toDouble() ?? 0.3;
+        maskThreshold = (message['maskThreshold'] as num?)?.toDouble() ?? 0.6;
         interpreter?.close();
+        maskInterpreter?.close();
         interpreter = tfl.Interpreter.fromBuffer(
           transfer.materialize().asUint8List(),
         );
@@ -253,7 +522,74 @@ void _faceWorkerEntry(SendPort mainPort) {
         if (shape.length >= 3) {
           inputSize = shape[1];
         }
+        maskInterpreter = tfl.Interpreter.fromBuffer(
+          maskTransfer.materialize().asUint8List(),
+        );
+        final maskInput = maskInterpreter!.getInputTensor(0);
+        final maskShape = maskInput.shape;
+        if (maskShape.length >= 3) {
+          maskInputSize = maskShape[1];
+        }
+        maskIsUint8 = maskInput.type == tfl.TensorType.uint8;
         reply.send(<String, Object?>{'ok': true, 'inputSize': inputSize});
+        return;
+      }
+      if (message.containsKey('jpeg')) {
+        final transfer = message['jpeg'];
+        if (transfer is! TransferableTypedData) {
+          throw StateError('JPEG tidak valid');
+        }
+        final decoded = img.decodeImage(
+          transfer.materialize().asUint8List(),
+        );
+        if (decoded == null) {
+          throw const FormatException('Gagal decode foto');
+        }
+        final grayPixels = Uint8List(decoded.width * decoded.height);
+        final rgb = decoded.getBytes(order: img.ChannelOrder.rgb);
+        for (var i = 0; i < grayPixels.length; i++) {
+          grayPixels[i] =
+              (0.299 * rgb[i * 3] + 0.587 * rgb[i * 3 + 1] + 0.114 * rgb[i * 3 + 2])
+                  .round()
+                  .clamp(0, 255);
+        }
+        final result = detectFaces(
+          GrayImage(
+            width: decoded.width,
+            height: decoded.height,
+            pixels: grayPixels,
+          ),
+        );
+        if (result['faceDetected'] != true) {
+          reply.send(result);
+          return;
+        }
+        final rawBox = result['box'] as List;
+        final faceBox = NormalizedBox(
+          left: (rawBox[0] as num).toDouble(),
+          top: (rawBox[1] as num).toDouble(),
+          right: (rawBox[2] as num).toDouble(),
+          bottom: (rawBox[3] as num).toDouble(),
+        );
+        final maskResult = classifyMask(decoded, faceBox);
+        final heuristic = const EyeVisibilityHeuristic();
+        final grayImage = GrayImage(
+          width: decoded.width,
+          height: decoded.height,
+          pixels: grayPixels,
+        );
+        NormalizedPoint eyePoint(List values) => NormalizedPoint(
+          (values[0] as num).toDouble(),
+          (values[1] as num).toDouble(),
+        );
+        final leftEye = eyePoint(result['leftEye'] as List);
+        final rightEye = eyePoint(result['rightEye'] as List);
+        reply.send(<String, Object?>{
+          ...result,
+          'leftContrast': heuristic.contrast(grayImage, leftEye),
+          'rightContrast': heuristic.contrast(grayImage, rightEye),
+          ...maskResult,
+        });
         return;
       }
       final active = interpreter;
@@ -268,43 +604,7 @@ void _faceWorkerEntry(SendPort mainPort) {
       final height = (message['height'] as num).toInt();
       final pixels = transfer.materialize().asUint8List();
       final image = GrayImage(width: width, height: height, pixels: pixels);
-      final layout = _Letterbox.forImage(image, inputSize);
-      final input = preprocess(image, layout);
-      final outputTensors = active.getOutputTensors();
-      final outputs = <int, Object>{
-        for (var i = 0; i < outputTensors.length; i++)
-          i: _zeros(outputTensors[i].shape),
-      };
-      active.runForMultipleInputs(<Object>[_shapeInput(input, inputSize)], outputs);
-      final regressorIndex = _tensorIndex(active, 'regressors', 0);
-      final classificatorIndex = _tensorIndex(active, 'classificators', 1);
-      final faces = BlazeFacePostProcessor(
-        scoreThreshold: scoreThreshold,
-        iouThreshold: iouThreshold,
-      ).decode(
-        regressors: _flatten(outputs[regressorIndex]),
-        classificators: _flatten(outputs[classificatorIndex]),
-        inputSize: inputSize,
-      );
-      if (faces.isEmpty) {
-        reply.send(<String, Object?>{'faceDetected': false});
-        return;
-      }
-      final face = faces.reduce(
-        (a, b) => b.box.area > a.box.area ? b : a,
-      );
-      final box = layout.mapBox(face.box);
-      final keypoints = face.keypoints.map(layout.mapPoint).toList();
-      reply.send(<String, Object?>{
-        'faceDetected': true,
-        'score': face.score,
-        'sizeRatio': box.width * box.height,
-        'box': <double>[box.left, box.top, box.right, box.bottom],
-        'leftEye': <double>[keypoints[0].x, keypoints[0].y],
-        'rightEye': <double>[keypoints[1].x, keypoints[1].y],
-        'nose': <double>[keypoints[2].x, keypoints[2].y],
-        'mouth': <double>[keypoints[3].x, keypoints[3].y],
-      });
+      reply.send(detectFaces(image));
     } catch (error) {
       reply.send(<String, Object?>{'error': error.toString()});
     }

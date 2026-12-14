@@ -1,10 +1,14 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
 import '../../kiosk/presentation/kiosk_cubit.dart';
 import '../../kiosk/domain/kiosk_state_machine.dart';
+import '../data/isolate_face_detector.dart';
 import 'face_landmark_detector.dart';
+import 'face_observation.dart';
+import 'gray_image.dart';
 import 'lower_face_classifier.dart';
 import '../../camera/domain/camera_service.dart';
 
@@ -27,27 +31,11 @@ class CaptureFlow {
     }
     try {
       final capture = await camera.capture();
-      var observation = await detector.detect(capture.gray);
-      final classifier = maskClassifier;
-      final box = observation.box;
-      if (classifier != null && observation.faceDetected && box != null) {
-        final decoded = img.decodeImage(capture.photo.bytes);
-        if (decoded != null) {
-          try {
-            final classification = await classifier.classifyRgb(
-              rgb: decoded.getBytes(order: img.ChannelOrder.rgb),
-              width: decoded.width,
-              height: decoded.height,
-              box: box,
-            );
-            observation = observation.withLowerFaceVisibility(
-              classification.visibility,
-            );
-          } catch (_) {
-            // Masker opsional; gate akan memberi peringatan bila tidak tersedia.
-          }
-        }
-      }
+      final isolateDetector =
+          detector is IsolateFaceDetector ? detector as IsolateFaceDetector : null;
+      final observation = isolateDetector != null
+          ? await isolateDetector.detectPhoto(capture.photo.bytes)
+          : await _detectLegacy(capture.photo.bytes, capture.gray);
       await cubit.submitCapture(
         observation: observation,
         photoBase64: base64Encode(capture.photo.bytes),
@@ -58,5 +46,35 @@ class CaptureFlow {
     } catch (error) {
       cubit.reportCaptureError('Failed to capture photo: $error');
     }
+  }
+
+  /// Jalur lama untuk detector non-isolate (mis. demo): deteksi gray di
+  /// main lalu mask menyusul bila tersedia.
+  Future<FaceObservation> _detectLegacy(
+    Uint8List photoBytes,
+    GrayImage gray,
+  ) async {
+    var observation = await detector.detect(gray);
+    final classifier = maskClassifier;
+    final box = observation.box;
+    if (classifier != null && observation.faceDetected && box != null) {
+      final decoded = img.decodeImage(photoBytes);
+      if (decoded != null) {
+        try {
+          final classification = await classifier.classifyRgb(
+            rgb: decoded.getBytes(order: img.ChannelOrder.rgb),
+            width: decoded.width,
+            height: decoded.height,
+            box: box,
+          );
+          observation = observation.withLowerFaceVisibility(
+            classification.visibility,
+          );
+        } catch (_) {
+          // Masker opsional; gate akan memberi peringatan bila tidak tersedia.
+        }
+      }
+    }
+    return observation;
   }
 }
