@@ -33,6 +33,7 @@ import 'features/media/data/carousel_repository.dart';
 import 'features/media/data/kiosk_audio.dart';
 import 'features/media/data/media_kit_player.dart';
 import 'features/media/presentation/media_cubit.dart';
+import 'features/updater/data/updater_service.dart';
 
 /// Composition root: merakit seluruh service kiosk dari [AppConfig].
 ///
@@ -100,6 +101,7 @@ class KioskServices {
   late final FaceMonitor faceMonitor;
   late final MediaCubit media;
   late final KioskAudio audio;
+  final UpdaterService updater = UpdaterService(repo: 'amdkholil/kiosk');
   SerialQrInputSource? _serialInput;
   StreamSubscription<String>? _serialSubscription;
 
@@ -273,6 +275,7 @@ class _KioskRootState extends State<KioskRoot> {
     onCloseConfig: _services.closeConfig,
     onRestart: _restartApp,
     onCameraRetry: _services.retryCamera,
+    updater: _services.updater,
   );
   Future<void> _restartApp() async {
     try {

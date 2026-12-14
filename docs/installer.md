@@ -53,7 +53,28 @@ directory berbeda tetap menemukannya.
 Field lain yang tidak ditanyakan wizard memakai default aplikasi. Lihat
 `config/README-config.md` atau `docs/config.md` untuk daftar lengkap.
 
-## Upgrade
+## Update dari aplikasi (Windows)
+
+Mulai versi yang memuat fitur updater, kiosk dapat memeriksa update sendiri
+dari halaman Config → section **Update Aplikasi**:
+
+1. Buka halaman config (ketuk jam 10 kali).
+2. Tekan **Cek Update**. Jika ada versi baru, tampil versi, catatan rilis,
+   dan ukuran file.
+3. Tekan **Download & Install**. Aplikasi mengunduh setup exe ke folder temp,
+   memverifikasi SHA256 terhadap file `.sha256` yang dipublish CI, lalu
+   menjalankan installer dan menutup dirinya sendiri.
+4. Setujui UAC dan selesaikan wizard instalasi seperti biasa.
+
+Catatan:
+
+- Rilis GitHub WAJIB menyertakan `AREA31-Kiosk-Setup-<versi>.exe.sha256`
+  di samping exe (dibuat otomatis oleh CI). Tanpa file ini aplikasi menolak
+  menginstal.
+- Update hanya tersedia di Windows. Di Linux tombol nonaktif.
+- Jangan matikan kiosk saat installer berjalan.
+
+## Upgrade manual
 
 Jalankan installer versi baru. Installer akan:
 

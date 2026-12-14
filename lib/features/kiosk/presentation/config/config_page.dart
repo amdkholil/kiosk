@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
@@ -5,6 +7,9 @@ import '../../../../core/config/config_store.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../../core/ui/widgets/kiosk_card.dart';
+import '../../../updater/data/github_releases_client.dart';
+import '../../../updater/data/updater_service.dart';
+import '../../../updater/domain/update_status.dart';
 
 class ConfigPage extends StatefulWidget {
   const ConfigPage({
@@ -13,12 +18,16 @@ class ConfigPage extends StatefulWidget {
     required this.initialConfig,
     required this.onClose,
     required this.onRestart,
+    this.updater,
   });
 
   final ConfigStore store;
   final AppConfig initialConfig;
   final VoidCallback onClose;
   final Future<void> Function() onRestart;
+
+  /// Null = section update disembunyikan (mis. test).
+  final UpdaterService? updater;
 
   @override
   State<ConfigPage> createState() => _ConfigPageState();
@@ -50,6 +59,8 @@ class _ConfigPageState extends State<ConfigPage> {
   bool _saving = false;
   bool _saved = false;
   String? _error;
+  UpdateState _update = const UpdateState();
+  int _lastProgressPercent = -1;
 
   @override
   void initState() {
@@ -82,6 +93,151 @@ class _ConfigPageState extends State<ConfigPage> {
       'manual_entry_visible': config.manualEntryVisible,
       'title_bar_visible': config.titleBarVisible,
     };
+    unawaited(_loadAppVersion());
+  }
+
+  Future<void> _loadAppVersion() async {
+    final updater = widget.updater;
+    if (updater == null) {
+      return;
+    }
+    final current = await updater.currentVersion();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _update = _update.copyWith(current: current));
+  }
+
+  bool get _updateBusy =>
+      _update.phase == UpdatePhase.checking ||
+      _update.phase == UpdatePhase.downloading ||
+      _update.phase == UpdatePhase.verifying;
+
+  Future<void> _checkUpdate() async {
+    final updater = widget.updater;
+    if (updater == null || !_update.canCheck || _updateBusy) {
+      return;
+    }
+    final current = _update.current;
+    if (current == null) {
+      setState(
+        () => _update = _update.copyWith(
+          phase: UpdatePhase.failed,
+          message: 'Versi aplikasi tidak terbaca.',
+        ),
+      );
+      return;
+    }
+    setState(
+      () => _update = _update.copyWith(
+        phase: UpdatePhase.checking,
+        message: null,
+      ),
+    );
+    try {
+      final release = await updater.checkForUpdate(current);
+      if (!mounted) {
+        return;
+      }
+      setState(
+        () => _update = _update.copyWith(
+          phase: release == null ? UpdatePhase.upToDate : UpdatePhase.available,
+          release: release,
+          message: release == null
+              ? 'Sudah versi terbaru ($current).'
+              : null,
+        ),
+      );
+    } on UpdateException catch (error) {
+      if (mounted) {
+        setState(
+          () => _update = _update.copyWith(
+            phase: UpdatePhase.failed,
+            message: error.message,
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _update = _update.copyWith(
+            phase: UpdatePhase.failed,
+            message: 'Gagal memeriksa update: $error',
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _downloadAndInstall() async {
+    final updater = widget.updater;
+    final release = _update.release;
+    if (updater == null ||
+        release == null ||
+        !_update.canInstall ||
+        _updateBusy) {
+      return;
+    }
+    _lastProgressPercent = -1;
+    setState(
+      () => _update = _update.copyWith(phase: UpdatePhase.downloading, progress: 0),
+    );
+    try {
+      final file = await updater.downloadRelease(
+        release,
+        onProgress: (received, total) {
+          if (!mounted || total <= 0) {
+            return;
+          }
+          final percent = (received * 100 ~/ total).clamp(0, 100);
+          if (percent != _lastProgressPercent) {
+            _lastProgressPercent = percent;
+            setState(
+              () => _update = _update.copyWith(progress: percent / 100),
+            );
+          }
+        },
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() => _update = _update.copyWith(phase: UpdatePhase.verifying));
+      final ok = await updater.verifyRelease(release, file);
+      if (!mounted) {
+        return;
+      }
+      if (!ok) {
+        // Best-effort: jangan blokir umpan balik UI menunggu filesystem.
+        unawaited(file.delete().then<void>((_) {}, onError: (_) {}));
+        setState(
+          () => _update = _update.copyWith(
+            phase: UpdatePhase.failed,
+            message: 'Checksum tidak cocok, file dibuang.',
+          ),
+        );
+        return;
+      }
+      setState(() => _update = _update.copyWith(phase: UpdatePhase.ready));
+      await updater.installRelease(file);
+    } on UpdateException catch (error) {
+      if (mounted) {
+        setState(
+          () => _update = _update.copyWith(
+            phase: UpdatePhase.failed,
+            message: error.message,
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _update = _update.copyWith(
+            phase: UpdatePhase.failed,
+            message: 'Gagal mengunduh update: $error',
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -199,6 +355,7 @@ class _ConfigPageState extends State<ConfigPage> {
                             _switch(entry.key, entry.value),
                         ],
                       ),
+                      if (widget.updater != null) _updateSection(),
                       if (_error != null) ...<Widget>[
                         const SizedBox(height: KioskSpacing.md),
                         Text(
@@ -318,6 +475,108 @@ class _ConfigPageState extends State<ConfigPage> {
         setState(() => _switches[key] = value);
       },
     );
+  }
+
+  Widget _updateSection() {
+    final updater = widget.updater;
+    final supported = updater?.isSupported ?? false;
+    final release = _update.release;
+    return _section(
+      'Update Aplikasi',
+      children: <Widget>[
+        Text(
+          'Versi terpasang: ${_update.current?.toString() ?? '...'}',
+          style: KioskText.style(size: 13, color: KioskColors.text),
+        ),
+        const SizedBox(height: KioskSpacing.xs),
+        Text(
+          _updateStatusText(),
+          key: const Key('update-status'),
+          style: KioskText.style(size: 13, color: KioskColors.textSecondary),
+        ),
+        if (_update.phase == UpdatePhase.downloading) ...<Widget>[
+          const SizedBox(height: KioskSpacing.xs),
+          LinearProgressIndicator(value: _update.progress),
+        ],
+        const SizedBox(height: KioskSpacing.md),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton(
+                key: const Key('update-check'),
+                onPressed: !supported || _updateBusy || !_update.canCheck
+                    ? null
+                    : _checkUpdate,
+                child: Text(
+                  _update.phase == UpdatePhase.checking
+                      ? 'Memeriksa...'
+                      : 'Cek Update',
+                ),
+              ),
+            ),
+            const SizedBox(width: KioskSpacing.md),
+            Expanded(
+              child: ElevatedButton(
+                key: const Key('update-install'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: KioskColors.amber,
+                  foregroundColor: KioskColors.text,
+                ),
+                onPressed: !supported ||
+                        _updateBusy ||
+                        release == null ||
+                        !_update.canInstall
+                    ? null
+                    : _downloadAndInstall,
+                child: Text(
+                  _update.phase == UpdatePhase.downloading
+                      ? 'Mengunduh...'
+                      : _update.phase == UpdatePhase.verifying
+                          ? 'Memverifikasi...'
+                          : 'Download & Install',
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (!supported) ...<Widget>[
+          const SizedBox(height: KioskSpacing.xs),
+          Text(
+            'Update otomatis belum didukung di platform ini.',
+            style: KioskText.style(size: 12, color: KioskColors.textMuted),
+          ),
+        ],
+        if (release != null &&
+            _update.phase == UpdatePhase.available) ...<Widget>[
+          const SizedBox(height: KioskSpacing.xs),
+          Text(
+            'v${release.version} tersedia'
+            '${release.installerSize > 0 ? ' (${(release.installerSize / 1048576).toStringAsFixed(1)} MB)' : ''}'
+            '${release.notes.isNotEmpty ? '\n${release.notes}' : ''}',
+            style: KioskText.style(size: 12, color: KioskColors.textSecondary),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _updateStatusText() {
+    switch (_update.phase) {
+      case UpdatePhase.idle:
+        return 'Belum pernah cek update.';
+      case UpdatePhase.checking:
+        return 'Memeriksa versi terbaru...';
+      case UpdatePhase.upToDate:
+      case UpdatePhase.available:
+      case UpdatePhase.failed:
+        return _update.message ?? '';
+      case UpdatePhase.downloading:
+        return 'Mengunduh installer... ${(_update.progress * 100).round()}%';
+      case UpdatePhase.verifying:
+        return 'Memverifikasi checksum...';
+      case UpdatePhase.ready:
+        return 'Installer siap, menjalankan...';
+    }
   }
 
   Widget _revealButton() {

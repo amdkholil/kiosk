@@ -13,6 +13,7 @@ import '../../media/presentation/media_cubit.dart';
 import '../../media/presentation/media_state.dart';
 import '../../media/presentation/kiosk_video_player.dart';
 import '../../face/domain/face_monitor.dart';
+import '../../updater/data/updater_service.dart';
 import '../domain/kiosk_action.dart';
 import '../domain/kiosk_state_machine.dart';
 import 'config/config_page.dart';
@@ -42,6 +43,7 @@ class KioskShell extends StatelessWidget {
     this.onCloseConfig,
     this.onRestart,
     this.onCameraRetry,
+    this.updater,
   });
 
   final KioskCubit cubit;
@@ -56,6 +58,7 @@ class KioskShell extends StatelessWidget {
   final Future<void> Function()? onCloseConfig;
   final Future<void> Function()? onRestart;
   final Future<void> Function()? onCameraRetry;
+  final UpdaterService? updater;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +164,7 @@ class KioskShell extends StatelessWidget {
               initialConfig: cubit.config,
               onClose: () => navigator.pop(),
               onRestart: onRestart ?? () async {},
+              updater: updater,
             ),
           ),
         )

@@ -14,6 +14,7 @@ import 'features/kiosk/presentation/kiosk_shell.dart';
 import 'features/kiosk/presentation/kiosk_state.dart';
 import 'features/media/data/kiosk_audio.dart';
 import 'features/media/presentation/media_cubit.dart';
+import 'features/updater/data/updater_service.dart';
 
 /// Widget tree aplikasi. Service dirakit oleh `bootstrap.dart`.
 class KioskApp extends StatelessWidget {
@@ -32,6 +33,7 @@ class KioskApp extends StatelessWidget {
     this.onCloseConfig,
     this.onRestart,
     this.onCameraRetry,
+    this.updater,
   });
 
   final KioskCubit cubit;
@@ -47,6 +49,7 @@ class KioskApp extends StatelessWidget {
   final Future<void> Function()? onCloseConfig;
   final Future<void> Function()? onRestart;
   final Future<void> Function()? onCameraRetry;
+  final UpdaterService? updater;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +76,7 @@ class KioskApp extends StatelessWidget {
             onCloseConfig: onCloseConfig,
             onRestart: onRestart,
             onCameraRetry: onCameraRetry,
+            updater: updater,
           ),
         ),
       ),

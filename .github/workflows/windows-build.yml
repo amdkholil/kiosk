@@ -331,11 +331,20 @@ jobs:
             throw 'Ukuran portable zip tidak wajar.'
           }
 
+      - name: Generate setup checksum
+        shell: pwsh
+        run: |
+          $setup = "dist/AREA31-Kiosk-Setup-$env:APP_VERSION.exe"
+          $hash = (Get-FileHash -Path $setup -Algorithm SHA256).Hash.ToLower()
+          $name = Split-Path $setup -Leaf
+          "$hash  $name" | Out-File -FilePath "$setup.sha256" -Encoding ascii -NoNewline
+          Get-Item "$setup.sha256" | Select-Object FullName, Length
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
         with:
           name: kiosk-windows-setup
-          path: dist/AREA31-Kiosk-Setup-*.exe
+          path: dist/AREA31-Kiosk-Setup-*
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v7
