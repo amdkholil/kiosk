@@ -3,6 +3,22 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.6.0] - 2026-12-15
+
+### Added
+
+- Mode terang (light mode) untuk seluruh chrome aplikasi: token tema
+  `KioskTheme` (dark/light), tombol switch di header idle, dan aset
+  `assets/logo_header_light.png` (teks gelap, ikon hijau utuh). Overlay
+  kamera/foto tetap gelap agar keterbacaan terjaga.
+- In-app updater: cek rilis GitHub, download, verifikasi, dan install, plus
+  halaman konfigurasi updater di config page.
+- Klasifikasi masker dipindah ke worker isolate agar UI tidak tersendat.
+
+### Fixed
+
+- Audit runtime kiosk: retry kamera, guard sesi, carousel, dan isolate.
+
 ## [2.5.1] - 2026-12-09
 
 ### Changed

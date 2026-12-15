@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/config/config_store.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../../core/ui/widgets/kiosk_card.dart';
 import '../../../updater/data/github_releases_client.dart';
@@ -305,7 +306,7 @@ class _ConfigPageState extends State<ConfigPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: KioskColors.background,
+      backgroundColor: KioskTheme.of(context).background,
       body: SafeArea(
         child:
        Center(child:
@@ -322,7 +323,7 @@ class _ConfigPageState extends State<ConfigPage> {
                     'KONFIGURASI KIOSK',
                     style: KioskText.style(
                       size: 14,
-                      color: KioskColors.amber,
+                      color: KioskTheme.of(context).amber,
                       weight: FontWeight.bold,
                     ).copyWith(letterSpacing: 1),
                   ),
@@ -363,7 +364,7 @@ class _ConfigPageState extends State<ConfigPage> {
                           key: const Key('config-error'),
                           style: KioskText.style(
                             size: 13,
-                            color: KioskColors.danger,
+                            color: KioskTheme.of(context).danger,
                           ),
                         ),
                       ],
@@ -374,7 +375,7 @@ class _ConfigPageState extends State<ConfigPage> {
                           key: const Key('config-saved'),
                           style: KioskText.style(
                             size: 13,
-                            color: KioskColors.success,
+                            color: KioskTheme.of(context).success,
                           ),
                         ),
                       ],
@@ -386,8 +387,8 @@ class _ConfigPageState extends State<ConfigPage> {
               ElevatedButton(
                 key: const Key('config-save'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: KioskColors.amber,
-                  foregroundColor: KioskColors.text,
+                  backgroundColor: KioskTheme.of(context).amber,
+                  foregroundColor: KioskTheme.of(context).text,
                 ),
                 onPressed: _saving ? null : _save,
                 child: Text( _saving ? 'Menyimpan...' : 'Simpan Config'),
@@ -415,7 +416,7 @@ class _ConfigPageState extends State<ConfigPage> {
             title.toUpperCase(),
             style: KioskText.style(
               size: 12,
-              color: KioskColors.amber,
+              color: KioskTheme.of(context).amber,
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 2),
           ),
@@ -439,20 +440,20 @@ class _ConfigPageState extends State<ConfigPage> {
         children: <Widget>[
           Text(
             label,
-            style: KioskText.style(size: 12, color: KioskColors.textSecondary),
+            style: KioskText.style(size: 12, color: KioskTheme.of(context).textSecondary),
           ),
           const SizedBox(height: KioskSpacing.xs),
           TextField(
             key: Key('config-$key'),
             controller: _controllers[key],
             obscureText: obscure,
-            style: KioskText.style(size: 15, color: KioskColors.text),
+            style: KioskText.style(size: 15, color: KioskTheme.of(context).text),
             decoration: InputDecoration(
               filled: true,
-              fillColor: KioskColors.elevated,
+              fillColor: KioskTheme.of(context).elevated,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(KioskRadii.action),
-                borderSide: BorderSide(color: KioskColors.border),
+                borderSide: BorderSide(color: KioskTheme.of(context).border),
               ),
               suffixIcon: suffix,
             ),
@@ -468,9 +469,9 @@ class _ConfigPageState extends State<ConfigPage> {
       value: _switches[key] ?? false,
       title: Text(
         label,
-        style: KioskText.style(size: 13, color: KioskColors.text),
+        style: KioskText.style(size: 13, color: KioskTheme.of(context).text),
       ),
-      activeColor: KioskColors.amber,
+      activeColor: KioskTheme.of(context).amber,
       onChanged: (value) {
         setState(() => _switches[key] = value);
       },
@@ -486,13 +487,13 @@ class _ConfigPageState extends State<ConfigPage> {
       children: <Widget>[
         Text(
           'Versi terpasang: ${_update.current?.toString() ?? '...'}',
-          style: KioskText.style(size: 13, color: KioskColors.text),
+          style: KioskText.style(size: 13, color: KioskTheme.of(context).text),
         ),
         const SizedBox(height: KioskSpacing.xs),
         Text(
           _updateStatusText(),
           key: const Key('update-status'),
-          style: KioskText.style(size: 13, color: KioskColors.textSecondary),
+          style: KioskText.style(size: 13, color: KioskTheme.of(context).textSecondary),
         ),
         if (_update.phase == UpdatePhase.downloading) ...<Widget>[
           const SizedBox(height: KioskSpacing.xs),
@@ -519,8 +520,8 @@ class _ConfigPageState extends State<ConfigPage> {
               child: ElevatedButton(
                 key: const Key('update-install'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: KioskColors.amber,
-                  foregroundColor: KioskColors.text,
+                  backgroundColor: KioskTheme.of(context).amber,
+                  foregroundColor: KioskTheme.of(context).text,
                 ),
                 onPressed: !supported ||
                         _updateBusy ||
@@ -543,7 +544,7 @@ class _ConfigPageState extends State<ConfigPage> {
           const SizedBox(height: KioskSpacing.xs),
           Text(
             'Update otomatis belum didukung di platform ini.',
-            style: KioskText.style(size: 12, color: KioskColors.textMuted),
+            style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
           ),
         ],
         if (release != null &&
@@ -553,7 +554,7 @@ class _ConfigPageState extends State<ConfigPage> {
             'v${release.version} tersedia'
             '${release.installerSize > 0 ? ' (${(release.installerSize / 1048576).toStringAsFixed(1)} MB)' : ''}'
             '${release.notes.isNotEmpty ? '\n${release.notes}' : ''}',
-            style: KioskText.style(size: 12, color: KioskColors.textSecondary),
+            style: KioskText.style(size: 12, color: KioskTheme.of(context).textSecondary),
           ),
         ],
       ],
@@ -584,7 +585,7 @@ class _ConfigPageState extends State<ConfigPage> {
       key: const Key('config-password-reveal'),
       icon: Icon(
         _passwordVisible ? Icons.visibility_off : Icons.visibility,
-        color: KioskColors.textSecondary,
+        color: KioskTheme.of(context).textSecondary,
       ),
       onPressed: () {
         setState(() => _passwordVisible = !_passwordVisible);

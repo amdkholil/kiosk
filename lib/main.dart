@@ -7,7 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
 import 'bootstrap.dart';
-import 'core/ui/theme/design_tokens.dart';
+import 'core/ui/theme/kiosk_theme.dart';
 import 'core/ui/window/title_bar.dart';
 import 'core/config/app_config.dart';
 import 'core/config/config_locator.dart';
@@ -34,11 +34,14 @@ Future<void> main() async {
     return;
   }
 
+  final initialTheme = config.themeMode == 'light'
+      ? KioskThemeData.light
+      : KioskThemeData.dark;
   final options = WindowOptions(
     size: const Size(768, 1366),
     center: true,
     title: 'AREA31 - ACCESS',
-    backgroundColor: KioskPalette.background,
+    backgroundColor: initialTheme.background,
     titleBarStyle: resolveTitleBarStyle(
       fullscreen: config.fullscreen,
       titleBarVisible: config.titleBarVisible,

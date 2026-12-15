@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../face/domain/face_visibility.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 
 class ValidationOverlay extends StatelessWidget {
   const ValidationOverlay({
@@ -43,7 +44,7 @@ class ValidationOverlay extends StatelessWidget {
                   key: const Key('validating-title'),
                   style: KioskText.style(
                     size: 40,
-                    color: isWarning ? KioskColors.yellow : KioskColors.red,
+                    color: isWarning ? KioskTheme.of(context).yellow : KioskTheme.of(context).red,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -55,7 +56,7 @@ class ValidationOverlay extends StatelessWidget {
                       message,
                       style: KioskText.style(
                         size: 22,
-                        color: KioskColors.yellow,
+                        color: KioskTheme.of(context).yellow,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -74,7 +75,7 @@ class ValidationOverlay extends StatelessWidget {
               key: const Key('override-button'),
               onPressed: onOverride,
               style: ElevatedButton.styleFrom(
-                backgroundColor: KioskColors.checkout,
+                backgroundColor: KioskTheme.of(context).checkout,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -96,7 +97,7 @@ class ValidationOverlay extends StatelessWidget {
             key: const Key('retry-button'),
             onPressed: onRetry,
             style: ElevatedButton.styleFrom(
-              backgroundColor: KioskColors.checkin,
+              backgroundColor: KioskTheme.of(context).checkin,
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(

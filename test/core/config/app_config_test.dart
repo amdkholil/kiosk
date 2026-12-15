@@ -72,6 +72,16 @@ void main() {
       expect(hidden.titleBarVisible, isFalse);
     });
 
+    test('theme_mode default gelap dan menolak nilai asing', () {
+      expect(parse(baseJson()).themeMode, 'dark');
+      expect(parse(baseJson()..['theme_mode'] = 'light').themeMode, 'light');
+      expect(parse(baseJson()..['theme_mode'] = ' Light ').themeMode, 'light');
+      expect(
+        () => parse(baseJson()..['theme_mode'] = 'auto'),
+        throwsA(isA<ConfigException>()),
+      );
+    });
+
     test('membaca manual_entry_visible', () {
       final visible = parse(baseJson()..['manual_entry_visible'] = true);
       final hidden = parse(baseJson()..['manual_entry_visible'] = false);

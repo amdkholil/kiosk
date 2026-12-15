@@ -85,6 +85,7 @@ class AppConfig {
     required this.maxGetRetries,
     required this.manualEntryEnabled,
     required this.manualEntryVisible,
+    required this.themeMode,
   });
 
   final int version;
@@ -115,6 +116,10 @@ class AppConfig {
   final int maxGetRetries;
   final bool manualEntryEnabled;
   final bool manualEntryVisible;
+
+  /// `dark` atau `light`. Dibaca sekali saat startup; perubahan runtime
+  /// disimpan kembali ke config oleh saklar tema.
+  final String themeMode;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final version = _readInt(json, 'version', 1);
@@ -189,6 +194,7 @@ class AppConfig {
       maxGetRetries: _readInt(json, 'max_get_retries', 2),
       manualEntryEnabled: _readBool(json, 'manual_entry_enabled', true),
       manualEntryVisible: _readBool(json, 'manual_entry_visible', false),
+      themeMode: _readThemeMode(json),
     );
     config.validate();
     return config;
@@ -251,7 +257,26 @@ class AppConfig {
     if (maskModelPath.trim().isEmpty) {
       throw ConfigException('Field "mask_model_path" wajib diisi');
     }
+    if (themeMode != 'dark' && themeMode != 'light') {
+      throw ConfigException(
+        'Field "theme_mode" harus "dark" atau "light"',
+      );
+    }
   }
+}
+
+String _readThemeMode(Map<String, dynamic> json) {
+  final value = json['theme_mode'];
+  if (value == null) {
+    return 'dark';
+  }
+  if (value is String) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized == 'dark' || normalized == 'light') {
+      return normalized;
+    }
+  }
+  throw ConfigException('Field "theme_mode" harus "dark" atau "light"');
 }
 
 void _requireUnitRange(String field, double value) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/design_tokens.dart';
+import '../theme/kiosk_theme.dart';
 
 enum KioskButtonVariant { primary, outline, ghost }
 
@@ -27,17 +28,18 @@ class KioskButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = KioskTheme.of(context);
     final minHeight = height < 56 ? 56.0 : height;
     final radius = BorderRadius.circular(KioskRadii.pill);
     final foreground = switch (variant) {
       KioskButtonVariant.primary => KioskPalette.ink,
-      KioskButtonVariant.outline => KioskPalette.amberBright,
-      KioskButtonVariant.ghost => KioskPalette.textSecondary,
+      KioskButtonVariant.outline => theme.amberText,
+      KioskButtonVariant.ghost => theme.textSecondary,
     };
     final border = switch (variant) {
       KioskButtonVariant.primary => null,
-      KioskButtonVariant.outline => KioskPalette.amber,
-      KioskButtonVariant.ghost => KioskPalette.border,
+      KioskButtonVariant.outline => theme.amber,
+      KioskButtonVariant.ghost => theme.border,
     };
     final gradient = variant == KioskButtonVariant.primary
         ? const LinearGradient(

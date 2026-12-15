@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/visitor.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../camera/presentation/kiosk_camera_preview.dart';
 
 class SuccessScreen extends StatelessWidget {
@@ -24,7 +25,7 @@ class SuccessScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = visitor;
     return Scaffold(
-      backgroundColor: KioskColors.background,
+      backgroundColor: KioskTheme.of(context).background,
       body: KioskCanvas(
         onClose: onClose,
         child: Stack(
@@ -48,7 +49,7 @@ class SuccessScreen extends StatelessWidget {
                 child: Text(
                   message,
                   key: const Key('success-message'),
-                  style: KioskText.style(size: 22, color: KioskColors.cyan),
+                  style: KioskText.style(size: 22, color: KioskTheme.of(context).cyan),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -63,17 +64,17 @@ class SuccessScreen extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     current?.name ?? '',
-                    style: KioskText.style(size: 30, color: KioskColors.data),
+                    style: KioskText.style(size: 30, color: KioskTheme.of(context).data),
                     textAlign: TextAlign.center,
                   ),
                   Text(
                     current?.company ?? '',
-                    style: KioskText.style(size: 30, color: KioskColors.data),
+                    style: KioskText.style(size: 30, color: KioskTheme.of(context).data),
                     textAlign: TextAlign.center,
                   ),
                   Text(
                     current?.status.label ?? '',
-                    style: KioskText.style(size: 30, color: KioskColors.data),
+                    style: KioskText.style(size: 30, color: KioskTheme.of(context).data),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -87,7 +88,7 @@ class SuccessScreen extends StatelessWidget {
               child: Center(
                 child: Text(
                   current?.visitForDescription ?? '',
-                  style: KioskText.style(size: 20, color: KioskColors.data),
+                  style: KioskText.style(size: 20, color: KioskTheme.of(context).data),
                   textAlign: TextAlign.center,
                 ),
               ),

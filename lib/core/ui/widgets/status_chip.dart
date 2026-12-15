@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/design_tokens.dart';
+import '../theme/kiosk_theme.dart';
 
 enum KioskStatusTone { amber, success, danger }
 
@@ -17,25 +18,26 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = KioskTheme.of(context);
     final (surface, border, text, dot) = switch (tone) {
       KioskStatusTone.amber => (
-          const Color(0xFF2A1F10),
-          const Color(0xFF4A3A1E),
-          KioskPalette.amber,
-          KioskPalette.amber,
-        ),
+        theme.chipAmberSurface,
+        theme.chipAmberBorder,
+        theme.amberText,
+        theme.amberText,
+      ),
       KioskStatusTone.success => (
-          KioskPalette.successSurface,
-          KioskPalette.successBorder,
-          const Color(0xFF6EE7B7),
-          KioskPalette.success,
-        ),
+        theme.successSurface,
+        theme.successBorder,
+        theme.successText,
+        theme.success,
+      ),
       KioskStatusTone.danger => (
-          KioskPalette.dangerSurface,
-          KioskPalette.dangerBorder,
-          KioskPalette.dangerText,
-          KioskPalette.danger,
-        ),
+        theme.dangerSurface,
+        theme.dangerBorder,
+        theme.dangerText,
+        theme.danger,
+      ),
     };
 
     return Container(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../../core/ui/theme/kiosk_theme.dart';
 
 class VisibleCodeInput extends StatefulWidget {
   const VisibleCodeInput({super.key, required this.onSubmit});
@@ -52,7 +53,7 @@ class _VisibleCodeInputState extends State<VisibleCodeInput> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.78),
-        border: Border.all(color: KioskColors.yellow, width: 2),
+        border: Border.all(color: KioskTheme.of(context).yellow, width: 2),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -67,7 +68,7 @@ class _VisibleCodeInputState extends State<VisibleCodeInput> {
               autofocus: true,
               showCursor: true,
               style: KioskText.style(size: 28, color: Colors.white),
-              cursorColor: KioskColors.yellow,
+              cursorColor: KioskTheme.of(context).yellow,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
@@ -83,7 +84,7 @@ class _VisibleCodeInputState extends State<VisibleCodeInput> {
             key: const Key('visible-code-submit'),
             onPressed: () => _submit(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: KioskColors.checkin,
+              backgroundColor: KioskTheme.of(context).checkin,
               foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

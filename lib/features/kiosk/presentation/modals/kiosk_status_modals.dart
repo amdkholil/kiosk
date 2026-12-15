@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
-import '../../../../core/ui/theme/design_tokens.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../../core/ui/widgets/kiosk_button.dart';
 import '../../../../core/ui/widgets/kiosk_modal.dart';
 import '../../../../core/ui/widgets/status_chip.dart';
@@ -28,18 +28,18 @@ class LoadingModal extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: <Widget>[
-                const SizedBox.expand(
+                SizedBox.expand(
                   child: CircularProgressIndicator(
                     value: 1,
                     strokeWidth: 6,
-                    color: Color(0xFF2A2118),
+                    color: KioskTheme.of(context).scrim,
                   ),
                 ),
-                const SizedBox.expand(
+                SizedBox.expand(
                   child: CircularProgressIndicator(
                     value: 0.3,
                     strokeWidth: 6,
-                    color: KioskPalette.amber,
+                    color: KioskTheme.of(context).amber,
                     strokeCap: StrokeCap.round,
                   ),
                 ),
@@ -51,7 +51,7 @@ class LoadingModal extends StatelessWidget {
             'PLEASE WAIT',
             style: KioskText.style(
               size: 10.5,
-              color: KioskColors.amber,
+              color: KioskTheme.of(context).amber,
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 2.6),
           ),
@@ -61,7 +61,7 @@ class LoadingModal extends StatelessWidget {
             textAlign: TextAlign.center,
             style: KioskText.style(
               size: 26,
-              color: KioskColors.text,
+              color: KioskTheme.of(context).text,
               weight: FontWeight.bold,
             ),
           ),
@@ -71,7 +71,7 @@ class LoadingModal extends StatelessWidget {
             textAlign: TextAlign.center,
             style: KioskText.style(
               size: 14,
-              color: KioskColors.textSecondary,
+              color: KioskTheme.of(context).textSecondary,
             ).copyWith(height: 1.35),
           ),
           const SizedBox(height: 26),
@@ -80,7 +80,7 @@ class LoadingModal extends StatelessWidget {
               height: 10,
               width: index == 1 ? 392 : 480,
               decoration: BoxDecoration(
-                color: KioskColors.borderSoft,
+                color: KioskTheme.of(context).borderSoft,
                 borderRadius: BorderRadius.circular(5),
               ),
             ),
@@ -89,17 +89,17 @@ class LoadingModal extends StatelessWidget {
           const SizedBox(height: 18),
           ClipRRect(
             borderRadius: BorderRadius.circular(2),
-            child: const LinearProgressIndicator(
+            child: LinearProgressIndicator(
               value: 0.4,
               minHeight: 4,
-              color: KioskColors.amber,
-              backgroundColor: KioskColors.borderSoft,
+              color: KioskTheme.of(context).amber,
+              backgroundColor: KioskTheme.of(context).borderSoft,
             ),
           ),
           const SizedBox(height: 10),
           Text(
             'This only takes a moment',
-            style: KioskText.style(size: 12, color: KioskColors.textMuted),
+            style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
           ),
         ],
       ),
@@ -133,7 +133,7 @@ class SuccessModal extends StatelessWidget {
             _checkout ? 'CHECK-OUT COMPLETE' : 'CHECK-IN COMPLETE',
             style: KioskText.style(
               size: 10.5,
-              color: const Color(0xFF6EE7B7),
+              color: KioskTheme.of(context).successText,
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 2.6),
           ),
@@ -144,7 +144,7 @@ class SuccessModal extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: KioskText.style(
               size: 26,
-              color: KioskColors.text,
+              color: KioskTheme.of(context).text,
               weight: FontWeight.bold,
             ),
           ),
@@ -156,11 +156,11 @@ class SuccessModal extends StatelessWidget {
             textAlign: TextAlign.center,
             style: KioskText.style(
               size: 14,
-              color: KioskColors.textSecondary,
+              color: KioskTheme.of(context).textSecondary,
             ).copyWith(height: 1.35),
           ),
           const SizedBox(height: 20),
-          Container(height: 1, color: KioskColors.borderSoft),
+          Container(height: 1, color: KioskTheme.of(context).borderSoft),
           const SizedBox(height: 16),
           Row(
             children: <Widget>[
@@ -181,17 +181,17 @@ class SuccessModal extends StatelessWidget {
           const Spacer(),
           ClipRRect(
             borderRadius: BorderRadius.circular(2),
-            child: const LinearProgressIndicator(
+            child: LinearProgressIndicator(
               value: 0.8,
               minHeight: 4,
-              color: KioskPalette.success,
-              backgroundColor: KioskColors.borderSoft,
+              color: KioskTheme.of(context).success,
+              backgroundColor: KioskTheme.of(context).borderSoft,
             ),
           ),
           const SizedBox(height: 10),
           Text(
             'Returning to home shortly',
-            style: KioskText.style(size: 12, color: KioskColors.textMuted),
+            style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
           ),
         ],
       ),
@@ -264,7 +264,7 @@ class DeniedModal extends StatelessWidget {
             'ACCESS DENIED',
             style: KioskText.style(
               size: 10.5,
-              color: KioskColors.danger,
+              color: KioskTheme.of(context).danger,
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 2.6),
           ),
@@ -274,7 +274,7 @@ class DeniedModal extends StatelessWidget {
             textAlign: TextAlign.center,
             style: KioskText.style(
               size: 24,
-              color: KioskColors.text,
+              color: KioskTheme.of(context).text,
               weight: FontWeight.bold,
             ),
           ),
@@ -284,7 +284,7 @@ class DeniedModal extends StatelessWidget {
             textAlign: TextAlign.center,
             style: KioskText.style(
               size: 13,
-              color: KioskColors.textSecondary,
+              color: KioskTheme.of(context).textSecondary,
             ).copyWith(height: 1.3),
           ),
           const SizedBox(height: 12),
@@ -415,7 +415,7 @@ class ErrorModal extends StatelessWidget {
             'SYSTEM ERROR',
             style: KioskText.style(
               size: 10.5,
-              color: KioskColors.amber,
+              color: KioskTheme.of(context).amber,
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 2.6),
           ),
@@ -425,7 +425,7 @@ class ErrorModal extends StatelessWidget {
             textAlign: TextAlign.center,
             style: KioskText.style(
               size: 26,
-              color: KioskColors.text,
+              color: KioskTheme.of(context).text,
               weight: FontWeight.bold,
             ),
           ),
@@ -437,7 +437,7 @@ class ErrorModal extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: KioskText.style(
               size: 14,
-              color: KioskColors.textSecondary,
+              color: KioskTheme.of(context).textSecondary,
             ).copyWith(height: 1.35),
           ),
           const SizedBox(height: 14),
@@ -445,16 +445,16 @@ class ErrorModal extends StatelessWidget {
             height: 32,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFF0E0C09),
+              color: KioskTheme.of(context).background,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF2A2118)),
+              border: Border.all(color: KioskTheme.of(context).scrim),
             ),
             alignment: Alignment.center,
             child: Text(
               _code,
               style: KioskText.style(
                 size: 11,
-                color: KioskColors.textMuted,
+                color: KioskTheme.of(context).textMuted,
               ).copyWith(letterSpacing: 0.5),
             ),
           ),
@@ -495,7 +495,7 @@ class _InfoBlock extends StatelessWidget {
           label,
           style: KioskText.style(
             size: 9.5,
-            color: KioskColors.textMuted,
+            color: KioskTheme.of(context).textMuted,
             weight: FontWeight.bold,
           ).copyWith(letterSpacing: 2),
         ),
@@ -506,7 +506,7 @@ class _InfoBlock extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: KioskText.style(
             size: 15,
-            color: KioskColors.text,
+            color: KioskTheme.of(context).text,
             weight: FontWeight.bold,
           ),
         ),
@@ -525,21 +525,22 @@ class _StatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = KioskTheme.of(context);
     final (surface, border, color) = switch (tone) {
       KioskStatusTone.success => (
-        KioskPalette.successSurface,
-        KioskPalette.successBorder,
-        KioskPalette.success,
+        theme.successSurface,
+        theme.successBorder,
+        theme.success,
       ),
       KioskStatusTone.danger => (
-        KioskPalette.dangerSurface,
-        KioskPalette.dangerBorder,
-        KioskPalette.danger,
+        theme.dangerSurface,
+        theme.dangerBorder,
+        theme.danger,
       ),
       KioskStatusTone.amber => (
-        const Color(0xFF2A1F10),
-        const Color(0xFF4A3A1E),
-        KioskPalette.amber,
+        theme.chipAmberSurface,
+        theme.chipAmberBorder,
+        theme.amber,
       ),
     };
 

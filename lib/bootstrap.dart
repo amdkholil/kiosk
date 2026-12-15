@@ -34,13 +34,22 @@ import 'features/media/data/kiosk_audio.dart';
 import 'features/media/data/media_kit_player.dart';
 import 'features/media/presentation/media_cubit.dart';
 import 'features/updater/data/updater_service.dart';
+import 'core/ui/theme/kiosk_theme.dart';
 
 /// Composition root: merakit seluruh service kiosk dari [AppConfig].
 ///
 /// Widget tree tidak membuat service sendiri; ia hanya menerima [KioskServices]
 /// yang sudah siap dipakai.
+KioskBrightness _initialBrightness(AppConfig config) {
+  try {
+    return KioskBrightness.parse(config.themeMode);
+  } on FormatException {
+    return KioskBrightness.dark;
+  }
+}
 class KioskServices {
   KioskServices(this.config, {this.configStore}) {
+    themeController = KioskThemeController(_initialBrightness(config));
     final transport = DioTransport(connectTimeout: config.requestTimeout);
     final crmApi = CrmApi(config: config, transport: transport);
     final policy = FaceVisibilityPolicy(thresholds: config.thresholds);
@@ -102,6 +111,7 @@ class KioskServices {
   late final MediaCubit media;
   late final KioskAudio audio;
   final UpdaterService updater = UpdaterService(repo: 'amdkholil/kiosk');
+  late final KioskThemeController themeController;
   SerialQrInputSource? _serialInput;
   StreamSubscription<String>? _serialSubscription;
 
@@ -213,6 +223,7 @@ class KioskServices {
 
   Future<void> dispose() async {
     configOpen.dispose();
+    themeController.dispose();
     await _serialSubscription?.cancel();
     _serialSubscription = null;
     await _serialInput?.dispose();
@@ -276,6 +287,7 @@ class _KioskRootState extends State<KioskRoot> {
     onRestart: _restartApp,
     onCameraRetry: _services.retryCamera,
     updater: _services.updater,
+    themeController: _services.themeController,
   );
   Future<void> _restartApp() async {
     try {

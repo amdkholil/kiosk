@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../core/ui/theme/kiosk_theme.dart';
 import '../domain/camera_frame.dart';
 import '../../face/domain/gray_image.dart';
 import '../domain/camera_service.dart';
@@ -108,7 +109,7 @@ class _DemoCameraPreview extends StatelessWidget {
     return Container(
       key: const Key('demo-camera-preview'),
       decoration: BoxDecoration(
-        color: const Color(0xFF101820),
+        color: KioskTheme.of(context).demoBackground,
         borderRadius: BorderRadius.circular(16),
       ),
       child: const Center(

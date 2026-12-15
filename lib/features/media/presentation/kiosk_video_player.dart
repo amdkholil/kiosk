@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../core/ui/theme/kiosk_theme.dart';
 import 'kiosk_video.dart';
 
 class KioskVideoPlayer extends StatelessWidget {
@@ -18,7 +18,7 @@ class KioskVideoPlayer extends StatelessWidget {
     return Video(
       controller: current,
       fit: BoxFit.cover,
-      fill: KioskColors.background,
+      fill: KioskTheme.of(context).background,
       controls: NoVideoControls,
     );
   }

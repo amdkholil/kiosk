@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/design_tokens.dart';
+import '../theme/kiosk_theme.dart';
 
 /// Scrim modal yang menyerap sentuhan ke layar dasar.
 class KioskScrim extends StatelessWidget {
@@ -46,9 +47,9 @@ class KioskModalCard extends StatelessWidget {
           vertical: KioskSpacing.xl,
         ),
         decoration: BoxDecoration(
-          color: KioskPalette.modalSurface,
+          color: KioskTheme.of(context).modalSurface,
           borderRadius: BorderRadius.circular(KioskRadii.card),
-          border: Border.all(color: KioskPalette.border, width: 1.5),
+          border: Border.all(color: KioskTheme.of(context).border, width: 1.5),
         ),
         child: child,
       ),

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/config/config_store.dart';
 import 'core/ui/theme/app_theme.dart';
+import 'core/ui/theme/kiosk_theme.dart';
 import 'features/camera/domain/camera_service.dart';
 import 'features/face/domain/face_monitor.dart';
 import 'features/kiosk/domain/kiosk_action.dart';
@@ -34,6 +35,7 @@ class KioskApp extends StatelessWidget {
     this.onRestart,
     this.onCameraRetry,
     this.updater,
+    required this.themeController,
   });
 
   final KioskCubit cubit;
@@ -50,35 +52,49 @@ class KioskApp extends StatelessWidget {
   final Future<void> Function()? onRestart;
   final Future<void> Function()? onCameraRetry;
   final UpdaterService? updater;
+  final KioskThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<KioskCubit>.value(
       value: cubit,
-      child: MaterialApp(
-        title: 'Kiosk2',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark(),
-        home: _KioskAudioListener(
-          cubit: cubit,
-          media: media,
-          audio: audio,
-          child: KioskShell(
-            cubit: cubit,
-            cameraService: cameraService,
-            media: media,
-            faceMonitor: faceMonitor,
-            onCaptureRequested: onCaptureRequested,
-            onClose: onClose,
-            configStore: configStore,
-            configOpen: configOpen,
-            onOpenConfig: onOpenConfig,
-            onCloseConfig: onCloseConfig,
-            onRestart: onRestart,
-            onCameraRetry: onCameraRetry,
-            updater: updater,
-          ),
-        ),
+      child: ValueListenableBuilder<KioskBrightness>(
+        valueListenable: themeController,
+        builder: (context, brightness, _) {
+          return MaterialApp(
+            title: 'Kiosk2',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: brightness == KioskBrightness.light
+                ? ThemeMode.light
+                : ThemeMode.dark,
+            home: KioskThemeScope(
+              controller: themeController,
+              child: _KioskAudioListener(
+                cubit: cubit,
+                media: media,
+                audio: audio,
+                child: KioskShell(
+                  cubit: cubit,
+                  cameraService: cameraService,
+                  media: media,
+                  faceMonitor: faceMonitor,
+                  onCaptureRequested: onCaptureRequested,
+                  onClose: onClose,
+                  configStore: configStore,
+                  configOpen: configOpen,
+                  onOpenConfig: onOpenConfig,
+                  onCloseConfig: onCloseConfig,
+                  onRestart: onRestart,
+                  onCameraRetry: onCameraRetry,
+                  updater: updater,
+                  themeController: themeController,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 
 class LoadingScreen extends StatelessWidget {
   const LoadingScreen({super.key, required this.message, this.onClose});
@@ -11,14 +12,14 @@ class LoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: KioskColors.background,
+      backgroundColor: KioskTheme.of(context).background,
       body: KioskCanvas(
         onClose: onClose,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const CircularProgressIndicator(color: KioskColors.cyan),
+              CircularProgressIndicator(color: KioskTheme.of(context).cyan),
               const SizedBox(height: 32),
               Text(
                 message,

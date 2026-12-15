@@ -6,6 +6,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/config/config_store.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../../core/ui/widgets/kiosk_modal.dart';
 import '../../camera/domain/camera_service.dart';
 import '../../media/presentation/kiosk_video.dart';
@@ -44,6 +45,7 @@ class KioskShell extends StatelessWidget {
     this.onRestart,
     this.onCameraRetry,
     this.updater,
+    this.themeController,
   });
 
   final KioskCubit cubit;
@@ -59,6 +61,7 @@ class KioskShell extends StatelessWidget {
   final Future<void> Function()? onRestart;
   final Future<void> Function()? onCameraRetry;
   final UpdaterService? updater;
+  final KioskThemeController? themeController;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +102,7 @@ class KioskShell extends StatelessWidget {
             showIdleInput && !cubit.config.manualEntryVisible;
 
         return Material(
-          color: KioskColors.background,
+          color: KioskTheme.of(context).background,
           child: KioskCanvas(
             onClose: onClose,
             child: Stack(
@@ -257,7 +260,26 @@ class KioskShell extends StatelessWidget {
       onOpenConfig: () => _openConfigPage(context),
       onSwipeLeft: () => unawaited(media?.next()),
       onSwipeRight: () => unawaited(media?.previous()),
+      onToggleTheme: themeController == null ? null : _toggleTheme,
     );
+  }
+
+  void _toggleTheme() {
+    final controller = themeController;
+    if (controller == null) {
+      return;
+    }
+    controller.toggle();
+    final mode = controller.value == KioskBrightness.light ? 'light' : 'dark';
+    final store = configStore;
+    if (store != null) {
+      unawaited(
+        store.save(<String, dynamic>{'theme_mode': mode}).then(
+          (_) {},
+          onError: (_) {},
+        ),
+      );
+    }
   }
 
   Widget _videoLayer(MediaState? mediaState) {

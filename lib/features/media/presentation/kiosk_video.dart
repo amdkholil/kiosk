@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../core/ui/theme/kiosk_theme.dart';
 
 class KioskVideoPoster extends StatelessWidget {
   const KioskVideoPoster({super.key});
@@ -13,11 +14,14 @@ class KioskVideoPoster extends StatelessWidget {
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) {
         return ColoredBox(
-          color: KioskColors.background,
+          color: KioskTheme.of(context).background,
           child: Center(
             child: Text(
               'Video sambutan',
-              style: KioskText.style(size: 20, color: Colors.white54),
+              style: KioskText.style(
+                size: 20,
+                color: KioskTheme.of(context).textSecondary,
+              ),
             ),
           ),
         );

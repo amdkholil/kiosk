@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/visitor.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
 
 class DeniedScreen extends StatefulWidget {
   const DeniedScreen({super.key, this.visitor, this.onClose});
@@ -44,11 +45,11 @@ class _DeniedScreenState extends State<DeniedScreen> {
     final statusText = visitor == null
         ? 'Please contact the visitor security officer'
         : 'Your Status is\n${visitor.status.label}';
-    final foreground = _alternate ? Colors.white : KioskColors.red;
-    final background = _alternate ? KioskColors.red : Colors.white;
+    final foreground = _alternate ? Colors.white : KioskTheme.of(context).red;
+    final background = _alternate ? KioskTheme.of(context).red : Colors.white;
 
     return Scaffold(
-      backgroundColor: KioskColors.background,
+      backgroundColor: KioskTheme.of(context).background,
       body: KioskCanvas(
         onClose: widget.onClose,
         child: Stack(

@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
+import '../../../../core/ui/theme/kiosk_theme.dart';
+import '../../../../core/ui/widgets/kiosk_logo.dart';
 import '../../../../core/ui/widgets/secret_tap_detector.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../media/presentation/kiosk_video.dart';
@@ -25,6 +28,7 @@ class IdleScreen extends StatelessWidget {
     this.onOpenConfig,
     this.onSwipeLeft,
     this.onSwipeRight,
+    this.onToggleTheme,
   });
 
   final VoidCallback? onClose;
@@ -40,24 +44,36 @@ class IdleScreen extends StatelessWidget {
   final VoidCallback? onSwipeLeft;
   final VoidCallback? onSwipeRight;
 
+  /// null = tombol tema nonaktif (ditampilkan tapi tidak bisa diketuk).
+  final VoidCallback? onToggleTheme;
+
   @override
   Widget build(BuildContext context) {
     final content = Stack(
       children: <Widget>[
-        const Positioned(
+        Positioned(
           left: KioskSpacing.page,
           top: 18,
           width: 344,
           height: 90,
-          child: _HeaderLogo(),
+          child: const Align(
+            alignment: Alignment.centerLeft,
+            child: KioskLogo(key: Key('home-logo')),
+          ),
         ),
         Positioned(
           left: 220,
-          top: 30,
+          top: 16,
           width: 508,
+          height: 80,
+          // Satu detector untuk seluruh blok jam. Tap di saklar tidak ikut
+          // dihitung: InkWell saklar menang arena gesture atas detector.
           child: SecretTapDetector(
             onUnlock: onOpenConfig ?? () {},
-            child: _Clock(now: now),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _Clock(now: now, onToggleTheme: onToggleTheme),
+            ),
           ),
         ),
         Positioned(
@@ -65,7 +81,7 @@ class IdleScreen extends StatelessWidget {
           top: 126,
           width: 688,
           height: 1,
-          child: ColoredBox(color: KioskColors.borderSoft),
+          child: ColoredBox(color: KioskTheme.of(context).borderSoft),
         ),
         Positioned(
           left: KioskSpacing.page,
@@ -118,7 +134,7 @@ class IdleScreen extends StatelessWidget {
             top: 1290,
             width: 688,
             height: 1,
-            child: ColoredBox(color: KioskColors.borderSoft),
+            child: ColoredBox(color: KioskTheme.of(context).borderSoft),
           ),
           Positioned(
             left: KioskSpacing.page,
@@ -127,7 +143,7 @@ class IdleScreen extends StatelessWidget {
             height: 18,
             child: Text(
               'Need help? Contact the security officer',
-              style: KioskText.style(size: 12, color: KioskColors.textMuted),
+              style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
             ),
           ),
           Positioned(
@@ -141,10 +157,10 @@ class IdleScreen extends StatelessWidget {
       ],
     );
     if (embedded) {
-      return ColoredBox(color: KioskColors.background, child: content);
+      return ColoredBox(color: KioskTheme.of(context).background, child: content);
     }
     return Scaffold(
-      backgroundColor: KioskColors.background,
+      backgroundColor: KioskTheme.of(context).background,
       body: KioskCanvas(onClose: onClose, child: content),
     );
   }
@@ -187,41 +203,16 @@ class _AppVersionLabelState extends State<_AppVersionLabel> {
     return Text(
       _text,
       textAlign: TextAlign.right,
-      style: KioskText.style(size: 11, color: KioskColors.textMuted),
-    );
-  }
-}
-
-class _HeaderLogo extends StatelessWidget {
-  const _HeaderLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Image.asset(
-        'assets/logo_header.png',
-        key: const Key('home-logo'),
-        width: 294,
-        height: 74,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => Text(
-          'AREA31',
-          style: KioskText.style(
-            size: 30,
-            color: KioskColors.amber,
-            weight: FontWeight.bold,
-          ),
-        ),
-      ),
+      style: KioskText.style(size: 11, color: KioskTheme.of(context).textMuted),
     );
   }
 }
 
 class _Clock extends StatefulWidget {
-  const _Clock({this.now});
+  const _Clock({this.now, this.onToggleTheme});
 
   final DateTime? now;
+  final VoidCallback? onToggleTheme;
 
   @override
   State<_Clock> createState() => _ClockState();
@@ -290,22 +281,31 @@ class _ClockState extends State<_Clock> {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text(
-          _time,
-          key: const Key('home-clock'),
-          style: KioskText.style(
-            size: 22,
-            color: KioskColors.text,
-            weight: FontWeight.bold,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            _ThemeSwitch(onToggleTheme: widget.onToggleTheme),
+            const SizedBox(width: 8),
+            Text(
+              _time,
+              key: const Key('home-clock'),
+              style: KioskText.style(
+                size: 22,
+                color: KioskTheme.of(context).text,
+                weight: FontWeight.bold,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 2),
         Text(
           'ONLINE  ·  $_date',
           style: KioskText.style(
             size: 10.5,
-            color: KioskColors.success,
+            color: KioskTheme.of(context).success,
           ).copyWith(letterSpacing: 1.6),
         ),
       ],
@@ -387,11 +387,12 @@ class _HeroCardState extends State<_HeroCard> {
           fit: StackFit.expand,
           children: <Widget>[
             widget.video ?? const KioskVideoPoster(),
-            const DecoratedBox(
-              decoration: BoxDecoration(
+            DecoratedBox(
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
+                  // Scrim foto selalu gelap di kedua tema agar teks putih terbaca.
                   colors: <Color>[Color(0x000E0C09), Color(0xE60E0C09)],
                   stops: <double>[0.45, 1],
                 ),
@@ -405,7 +406,7 @@ class _HeroCardState extends State<_HeroCard> {
                 widget.title,
                 style: KioskText.style(
                   size: 26,
-                  color: KioskColors.text,
+                  color: KioskPalette.text,
                   weight: FontWeight.bold,
                 ),
               ),
@@ -418,7 +419,7 @@ class _HeroCardState extends State<_HeroCard> {
                 widget.subtitle,
                 style: KioskText.style(
                   size: 14,
-                  color: KioskColors.textSecondary,
+                  color: KioskPalette.textSecondary,
                 ),
               ),
             ),
@@ -440,7 +441,7 @@ class _HeroCardState extends State<_HeroCard> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: selected
-                            ? KioskColors.amber
+                            ? KioskPalette.amber
                             : const Color(0xFF6B5B45),
                       ),
                     );
@@ -455,7 +456,7 @@ class _HeroCardState extends State<_HeroCard> {
                   '${(widget.active % widget.count) + 1} / ${widget.count}',
                   style: KioskText.style(
                     size: 11,
-                    color: KioskColors.textSecondary,
+                    color: KioskPalette.textSecondary,
                   ).copyWith(letterSpacing: 1.2),
                 ),
               ),
@@ -473,9 +474,9 @@ class _ScanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: KioskColors.surface,
+        color: KioskTheme.of(context).surface,
         borderRadius: BorderRadius.circular(KioskRadii.card),
-        border: Border.all(color: KioskColors.border, width: 1.5),
+        border: Border.all(color: KioskTheme.of(context).border, width: 1.5),
       ),
       child: Stack(
         children: <Widget>[
@@ -488,7 +489,7 @@ class _ScanCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: KioskText.style(
                 size: 11,
-                color: KioskColors.amber,
+                color: KioskTheme.of(context).amber,
                 weight: FontWeight.bold,
               ).copyWith(letterSpacing: 3),
             ),
@@ -503,7 +504,7 @@ class _ScanCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: KioskText.style(
                 size: 24,
-                color: KioskColors.text,
+                color: KioskTheme.of(context).text,
                 weight: FontWeight.bold,
               ),
             ),
@@ -517,7 +518,7 @@ class _ScanCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: KioskText.style(
                 size: 15,
-                color: KioskColors.textSecondary,
+                color: KioskTheme.of(context).textSecondary,
               ),
             ),
           ),
@@ -531,7 +532,7 @@ class _ScanCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: KioskText.style(
                 size: 14,
-                color: KioskColors.textSecondary,
+                color: KioskTheme.of(context).textSecondary,
               ),
             ),
           ),
@@ -542,7 +543,7 @@ class _ScanCard extends StatelessWidget {
             child: Text(
               'Trouble scanning? Ask a staff member for help.',
               textAlign: TextAlign.center,
-              style: KioskText.style(size: 12, color: KioskColors.textMuted),
+              style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
             ),
           ),
         ],
@@ -586,10 +587,14 @@ class _ScanChevronsState extends State<_ScanChevrons>
           children: List<Widget>.generate(3, (index) {
             return Opacity(
               opacity: _opacity(index).clamp(0.15, 1.0),
-              child: const SizedBox(
+              child: SizedBox(
                 width: 36,
                 height: 14,
-                child: CustomPaint(painter: _ChevronPainter()),
+                child: CustomPaint(
+                  painter: _ChevronPainter(
+                    color: KioskTheme.of(context).amber,
+                  ),
+                ),
               ),
             );
           }),
@@ -662,17 +667,17 @@ class _Step extends StatelessWidget {
           height: 34,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: active ? KioskColors.amber : KioskColors.elevated,
+            color: active ? KioskTheme.of(context).amber : KioskTheme.of(context).elevated,
             shape: BoxShape.circle,
             border: active
                 ? null
-                : Border.all(color: KioskColors.border, width: 1.5),
+                : Border.all(color: KioskTheme.of(context).border, width: 1.5),
           ),
           child: Text(
             number,
             style: KioskText.style(
               size: 15,
-              color: active ? KioskColors.ink : KioskColors.textMuted,
+              color: active ? KioskTheme.of(context).ink : KioskTheme.of(context).textMuted,
               weight: FontWeight.bold,
             ),
           ),
@@ -686,14 +691,14 @@ class _Step extends StatelessWidget {
                 title,
                 style: KioskText.style(
                   size: 15,
-                  color: active ? KioskColors.text : KioskColors.textSecondary,
+                  color: active ? KioskTheme.of(context).text : KioskTheme.of(context).textSecondary,
                   weight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: KioskText.style(size: 12, color: KioskColors.textMuted),
+                style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
               ),
             ],
           ),
@@ -712,7 +717,7 @@ class _StepConnector extends StatelessWidget {
       width: 40,
       height: 1.5,
       margin: const EdgeInsets.only(top: 20, left: 4, right: 4),
-      color: KioskColors.border,
+      color: KioskTheme.of(context).border,
     );
   }
 }
@@ -725,24 +730,28 @@ class _ScannerPill extends StatelessWidget {
     return Container(
       key: const Key('home-scanner-hint'),
       decoration: BoxDecoration(
-        color: const Color(0xFF2A1F10),
+        color: KioskTheme.of(context).chipAmberSurface,
         borderRadius: BorderRadius.circular(KioskRadii.pill),
-        border: Border.all(color: const Color(0xFF4A3A1E)),
+        border: Border.all(color: KioskTheme.of(context).chipAmberBorder),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          const SizedBox(
+          SizedBox(
             width: 16,
             height: 18,
-            child: CustomPaint(painter: _DownArrowPainter()),
+            child: CustomPaint(
+                  painter: _DownArrowPainter(
+                    color: KioskTheme.of(context).amber,
+                  ),
+                ),
           ),
           const SizedBox(width: 10),
           Text(
             'QR SCANNER IS BELOW THE SCREEN',
             style: KioskText.style(
               size: 11,
-              color: KioskColors.amber,
+              color: KioskTheme.of(context).amber,
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 1.2),
           ),
@@ -753,12 +762,14 @@ class _ScannerPill extends StatelessWidget {
 }
 
 class _ChevronPainter extends CustomPainter {
-  const _ChevronPainter();
+  const _ChevronPainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = KioskColors.amber
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round
@@ -771,16 +782,19 @@ class _ChevronPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ChevronPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ChevronPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _DownArrowPainter extends CustomPainter {
-  const _DownArrowPainter();
+  const _DownArrowPainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = KioskColors.amber
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round
@@ -795,5 +809,113 @@ class _DownArrowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DownArrowPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DownArrowPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Saklar tema manual di kiri jam: matahari di mode gelap (ke terang),
+/// bulan di mode terang (ke gelap).
+///
+/// Lingkaran visual dibuat sekecil font jam (±28px) tetapi area sentuh
+/// tetap 56x56 mengikuti kotak hit-nya.
+class _ThemeSwitch extends StatelessWidget {
+  const _ThemeSwitch({this.onToggleTheme});
+
+  final VoidCallback? onToggleTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = KioskTheme.of(context);
+    final isLight = KioskTheme.modeOf(context) == KioskBrightness.light;
+    return Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        key: const Key('theme-switch'),
+        customBorder: const CircleBorder(),
+        onTap: onToggleTheme,
+        child: SizedBox(
+          width: 56,
+          height: 56,
+          child: Center(
+            child: CustomPaint(
+              size: const Size(24, 24),
+              painter: _ThemeGlyphPainter(
+                light: isLight,
+                ring: theme.border,
+                fill: theme.surface,
+                primary: theme.amber,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ikon matahari/bulan yang digambar manual agar tidak bergantung font ikon
+/// (konsisten dengan painter lain di layar ini; stabil di golden test).
+class _ThemeGlyphPainter extends CustomPainter {
+  const _ThemeGlyphPainter({
+    required this.light,
+    required this.ring,
+    required this.fill,
+    required this.primary,
+  });
+
+  final bool light;
+  final Color ring;
+  final Color fill;
+  final Color primary;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+    canvas.drawCircle(center, radius - 1, Paint()..color = fill);
+    canvas.drawCircle(
+      center,
+      radius - 1,
+      Paint()
+        ..color = ring
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    if (light) {
+      // Bulan sabit: piringan penuh lalu potong dengan warna permukaan.
+      final moon = center + Offset(-radius * 0.05, -radius * 0.05);
+      canvas.drawCircle(moon, radius * 0.42, Paint()..color = primary);
+      canvas.drawCircle(
+        moon + Offset(radius * 0.28, -radius * 0.28),
+        radius * 0.36,
+        Paint()..color = fill,
+      );
+      return;
+    }
+    // Matahari: inti + 8 sinar.
+    canvas.drawCircle(center, radius * 0.3, Paint()..color = primary);
+    const rays = 8;
+    final line = Paint()
+      ..color = primary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < rays; i++) {
+      final angle = (i / rays) * math.pi * 2;
+      final dir = Offset(math.cos(angle), math.sin(angle));
+      canvas.drawLine(
+        center + dir * radius * 0.45,
+        center + dir * radius * 0.68,
+        line,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThemeGlyphPainter oldDelegate) =>
+      oldDelegate.light != light ||
+      oldDelegate.ring != ring ||
+      oldDelegate.fill != fill ||
+      oldDelegate.primary != primary;
 }
