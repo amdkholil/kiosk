@@ -63,6 +63,8 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `max_get_retries` | tidak | `2` | Retry maksimum untuk `GET` (bukan `PUT`) |
 | `manual_entry_enabled` | tidak | `true` | Aktifkan penangkapan input manual/scanner HID di layar idle (input tersembunyi) |
 | `manual_entry_visible` | tidak | `false` | Tampilkan field input kode yang terlihat di layar idle untuk pengujian tanpa scanner; hanya berlaku jika `manual_entry_enabled=true` |
+| `face_landmark_labels` | tidak | `false` | Gambar titik + label landmark (mata, hidung, mulut) di overlay kamera untuk teknisi |
+| `face_overlay_enabled` | tidak | `false` | Tampilkan kotak wajah (+label landmark bila aktif) di overlay kamera; badge status wajah tetap live |
 
 ## Scanner serial
 

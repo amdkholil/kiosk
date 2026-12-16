@@ -21,10 +21,23 @@ extension LiveFaceStatusLabel on LiveFaceStatus {
 }
 
 class LiveFaceState {
-  const LiveFaceState({this.status = LiveFaceStatus.noFace, this.box});
+  const LiveFaceState({
+    this.status = LiveFaceStatus.noFace,
+    this.box,
+    this.leftEye,
+    this.rightEye,
+    this.nose,
+    this.mouth,
+  });
 
   final LiveFaceStatus status;
   final NormalizedBox? box;
+
+  /// Titik landmark ternormalisasi (0..1, ruang yang sama dengan [box]).
+  final NormalizedPoint? leftEye;
+  final NormalizedPoint? rightEye;
+  final NormalizedPoint? nose;
+  final NormalizedPoint? mouth;
 }
 
 /// Menganalisis frame kamera terbaru maksimal 3 FPS memakai detektor wajah.
@@ -98,7 +111,16 @@ class FaceMonitor extends ChangeNotifier {
         return;
       }
 
-      _setState(LiveFaceState(status: LiveFaceStatus.detected, box: box));
+      _setState(
+        LiveFaceState(
+          status: LiveFaceStatus.detected,
+          box: box,
+          leftEye: observation.leftEye,
+          rightEye: observation.rightEye,
+          nose: observation.nose,
+          mouth: observation.mouth,
+        ),
+      );
     } catch (_) {
       _setState(const LiveFaceState());
     } finally {

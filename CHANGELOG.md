@@ -3,6 +3,22 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.7.0] - 2026-12-16
+
+### Added
+
+- Setting **Show face landmark labels** (`face_landmark_labels`, default
+  mati): menggambar titik beserta label teks (mata kiri/kanan, hidung, mulut)
+  di overlay kamera untuk teknisi.
+- Setting **Show live face overlay** (`face_overlay_enabled`, default mati):
+  menampilkan kotak wajah di overlay; badge status wajah tetap live apa pun
+  nilai setting.
+
+### Changed
+
+- Layar check-out tidak lagi menampilkan panel preview kamera; kartu
+  pengunjung digeser ke atas dan teks menyatakan tidak ada foto yang diambil.
+
 ## [2.6.0] - 2026-12-15
 
 ### Added

@@ -28,6 +28,8 @@ class VerifyScreen extends StatelessWidget {
     this.onCancel,
     this.overlay,
     this.faceMonitor,
+    this.showLandmarkLabels = false,
+    this.showFaceBox = true,
     this.embedded = false,
   });
 
@@ -43,12 +45,21 @@ class VerifyScreen extends StatelessWidget {
   final VoidCallback? onCancel;
   final Widget? overlay;
   final FaceMonitor? faceMonitor;
+
+  /// Menggambar titik + label landmark (mata, hidung, mulut) di overlay.
+  final bool showLandmarkLabels;
+
+  /// Menggambar kotak wajah (+ landmark bila aktif). Badge status tetap live.
+  final bool showFaceBox;
   final bool embedded;
 
   bool get _isCheckout => actionLabel == 'Check Out';
 
   @override
   Widget build(BuildContext context) {
+    // Saat check-out tidak ada kamera: panel preview disembunyikan dan
+    // blok bawah digeser ke atas sebesar tinggi panel + jaraknya (498).
+    final dy = _isCheckout ? -498.0 : 0.0;
     final content = Stack(
       children: <Widget>[
         Positioned(
@@ -78,7 +89,7 @@ class VerifyScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'FACE VERIFICATION  ·  SECURE SESSION',
+                _isCheckout ? 'SECURE SESSION' : 'FACE VERIFICATION  ·  SECURE SESSION',
                 style: KioskText.style(
                   size: 10.5,
                   color: KioskTheme.of(context).textSecondary,
@@ -94,22 +105,25 @@ class VerifyScreen extends StatelessWidget {
           height: 1,
           child: ColoredBox(color: KioskTheme.of(context).borderSoft),
         ),
-        Positioned(
-          left: KioskSpacing.page,
-          top: 152,
-          width: 688,
-          height: 470,
-          child: _CameraPanel(
-            preview: cameraPreview,
-            ready: cameraReady,
-            errorMessage: cameraError,
-            onRetry: onCameraRetry,
-            faceMonitor: faceMonitor,
+        if (!_isCheckout)
+          Positioned(
+            left: KioskSpacing.page,
+            top: 152,
+            width: 688,
+            height: 470,
+            child: _CameraPanel(
+              preview: cameraPreview,
+              ready: cameraReady,
+              errorMessage: cameraError,
+              onRetry: onCameraRetry,
+              faceMonitor: faceMonitor,
+              showLandmarks: showLandmarkLabels,
+              showFaceBox: showFaceBox,
+            ),
           ),
-        ),
         Positioned(
           left: KioskSpacing.page,
-          top: 650,
+          top: 650 + dy,
           width: 688,
           height: 446,
           child: _VisitorCard(visitor: visitor),
@@ -117,7 +131,7 @@ class VerifyScreen extends StatelessWidget {
         if (!hideAction)
           Positioned(
             left: KioskSpacing.page,
-            top: 1128,
+            top: 1128 + dy,
             width: 688,
             height: 88,
             child: KioskButton(
@@ -146,7 +160,7 @@ class VerifyScreen extends StatelessWidget {
         if (!hideAction && onCancel != null)
           Positioned(
             left: 264,
-            top: 1240,
+            top: 1240 + dy,
             width: 240,
             height: 56,
             child: KioskButton(
@@ -167,10 +181,12 @@ class VerifyScreen extends StatelessWidget {
           ),
         Positioned(
           left: KioskSpacing.page,
-          top: 1316,
+          top: 1316 + dy,
           width: 688,
           child: Text(
-            'A photo is captured for security verification.',
+            _isCheckout
+                ? 'No photo is taken for check-out.'
+                : 'A photo is captured for security verification.',
             textAlign: TextAlign.center,
             style: KioskText.style(size: 12, color: KioskTheme.of(context).textMuted),
           ),
@@ -195,6 +211,8 @@ class _CameraPanel extends StatelessWidget {
     this.errorMessage,
     this.onRetry,
     this.faceMonitor,
+    this.showLandmarks = false,
+    this.showFaceBox = true,
   });
 
   final Widget? preview;
@@ -202,6 +220,8 @@ class _CameraPanel extends StatelessWidget {
   final String? errorMessage;
   final Future<void> Function()? onRetry;
   final FaceMonitor? faceMonitor;
+  final bool showLandmarks;
+  final bool showFaceBox;
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +293,13 @@ class _CameraPanel extends StatelessWidget {
             ),
           ),
           if (faceMonitor != null)
-            Positioned.fill(child: _LiveFaceBox(monitor: faceMonitor!)),
+            Positioned.fill(
+              child: _LiveFaceBox(
+                monitor: faceMonitor!,
+                showLandmarks: showLandmarks,
+                showFaceBox: showFaceBox,
+              ),
+            ),
           Positioned(
             left: 220,
             top: 180,
@@ -450,19 +476,43 @@ class _LiveFaceBadgeState extends State<_LiveFaceBadge> {
 }
 
 class _LiveFaceBox extends StatelessWidget {
-  const _LiveFaceBox({required this.monitor});
+  const _LiveFaceBox({
+    required this.monitor,
+    this.showLandmarks = false,
+    this.showFaceBox = true,
+  });
 
   final FaceMonitor monitor;
+  final bool showLandmarks;
+  final bool showFaceBox;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: monitor,
       builder: (context, _) {
+        if (!showFaceBox) {
+          return const SizedBox.shrink();
+        }
         final state = monitor.state;
         final box = state.box;
         if (box == null || state.status == LiveFaceStatus.noFace) {
           return const SizedBox.shrink();
+        }
+        final landmarks = <_LandmarkDot>[];
+        if (showLandmarks) {
+          if (state.leftEye != null) {
+            landmarks.add(_LandmarkDot(state.leftEye!, 'Left eye'));
+          }
+          if (state.rightEye != null) {
+            landmarks.add(_LandmarkDot(state.rightEye!, 'Right eye'));
+          }
+          if (state.nose != null) {
+            landmarks.add(_LandmarkDot(state.nose!, 'Nose'));
+          }
+          if (state.mouth != null) {
+            landmarks.add(_LandmarkDot(state.mouth!, 'Mouth'));
+          }
         }
         return CustomPaint(
           key: const Key('live-face-box'),
@@ -471,6 +521,7 @@ class _LiveFaceBox extends StatelessWidget {
             color: state.status == LiveFaceStatus.detected
                 ? const Color(0xFF34D399)
                 : KioskPalette.amber,
+            landmarks: landmarks,
           ),
         );
       },
@@ -478,11 +529,23 @@ class _LiveFaceBox extends StatelessWidget {
   }
 }
 
+class _LandmarkDot {
+  const _LandmarkDot(this.point, this.label);
+
+  final NormalizedPoint point;
+  final String label;
+}
+
 class _FaceBoxPainter extends CustomPainter {
-  const _FaceBoxPainter({required this.box, required this.color});
+  const _FaceBoxPainter({
+    required this.box,
+    required this.color,
+    this.landmarks = const <_LandmarkDot>[],
+  });
 
   final NormalizedBox box;
   final Color color;
+  final List<_LandmarkDot> landmarks;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -496,6 +559,10 @@ class _FaceBoxPainter extends CustomPainter {
     final displayedHeight = previewHeight * scale;
     final offsetX = (size.width - displayedWidth) / 2;
     final offsetY = (size.height - displayedHeight) / 2;
+    Offset mapPoint(NormalizedPoint point) => Offset(
+      offsetX + point.x * displayedWidth,
+      offsetY + point.y * displayedHeight,
+    );
     final rect = Rect.fromLTWH(
       offsetX + box.left * displayedWidth,
       offsetY + box.top * displayedHeight,
@@ -513,6 +580,54 @@ class _FaceBoxPainter extends CustomPainter {
       RRect.fromRectAndRadius(rect, const Radius.circular(10)),
       paint,
     );
+    final dotPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    for (final dot in landmarks) {
+      if (!dot.point.isNormalized) {
+        continue;
+      }
+      final center = mapPoint(dot.point);
+      if (!(Offset.zero & size).contains(center)) {
+        continue;
+      }
+      canvas.drawCircle(center, 6, dotPaint);
+      canvas.drawCircle(
+        center,
+        6,
+        Paint()
+          ..color = const Color(0xFF000000)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: dot.label,
+          style: const TextStyle(
+            fontFamily: 'LiberationSans',
+            fontSize: 18,
+            color: Color(0xFFFFFFFF),
+            shadows: <Shadow>[
+              Shadow(
+                color: Color(0xFF000000),
+                offset: Offset(1, 1),
+                blurRadius: 3,
+              ),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      var dx = center.dx + 12;
+      var dy = center.dy - textPainter.height - 10;
+      if (dx + textPainter.width > size.width) {
+        dx = center.dx - textPainter.width - 12;
+      }
+      if (dy < 0) {
+        dy = center.dy + 12;
+      }
+      textPainter.paint(canvas, Offset(dx, dy));
+    }
   }
 
   @override
@@ -521,7 +636,8 @@ class _FaceBoxPainter extends CustomPainter {
         oldDelegate.box.top != box.top ||
         oldDelegate.box.right != box.right ||
         oldDelegate.box.bottom != box.bottom ||
-        oldDelegate.color != color;
+        oldDelegate.color != color ||
+        oldDelegate.landmarks.length != landmarks.length;
   }
 }
 

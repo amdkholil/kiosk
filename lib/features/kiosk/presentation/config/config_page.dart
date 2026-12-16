@@ -51,6 +51,8 @@ class _ConfigPageState extends State<ConfigPage> {
     'fullscreen': 'Fullscreen',
     'manual_entry_enabled': 'Manual / HID input',
     'manual_entry_visible': 'Show visible input (debug)',
+    'face_landmark_labels': 'Show face landmark labels (debug)',
+    'face_overlay_enabled': 'Show live face overlay',
     'title_bar_visible': 'Show title bar',
   };
 
@@ -92,6 +94,8 @@ class _ConfigPageState extends State<ConfigPage> {
       'fullscreen': config.fullscreen,
       'manual_entry_enabled': config.manualEntryEnabled,
       'manual_entry_visible': config.manualEntryVisible,
+      'face_landmark_labels': config.faceLandmarkLabels,
+      'face_overlay_enabled': config.faceOverlayEnabled,
       'title_bar_visible': config.titleBarVisible,
     };
     unawaited(_loadAppVersion());

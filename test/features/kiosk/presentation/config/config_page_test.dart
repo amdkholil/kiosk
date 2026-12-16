@@ -69,6 +69,7 @@ void main() {
     expect(find.byKey(const Key('config-request_timeout_ms')), findsNothing);
     expect(find.byKey(const Key('config-pass_ratio')), findsNothing);
     expect(find.byKey(const Key('config-title_bar_visible')), findsOneWidget);
+    expect(find.byKey(const Key('config-face_overlay_enabled')), findsOneWidget);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('config-password')))

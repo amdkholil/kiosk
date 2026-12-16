@@ -90,6 +90,22 @@ void main() {
       expect(hidden.manualEntryVisible, isFalse);
     });
 
+    test('face_landmark_labels default mati dan bisa diaktifkan', () {
+      expect(parse(baseJson()).faceLandmarkLabels, isFalse);
+      expect(
+        parse(baseJson()..['face_landmark_labels'] = true).faceLandmarkLabels,
+        isTrue,
+      );
+    });
+
+    test('face_overlay_enabled default mati dan bisa diaktifkan', () {
+      expect(parse(baseJson()).faceOverlayEnabled, isFalse);
+      expect(
+        parse(baseJson()..['face_overlay_enabled'] = true).faceOverlayEnabled,
+        isTrue,
+      );
+    });
+
     test('menolak URL CRM yang tidak valid', () {
       expect(
         () => parse(baseJson(crmBaseUrl: 'bukan-url')),

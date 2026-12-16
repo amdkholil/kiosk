@@ -77,6 +77,11 @@ Check Out SHALL langsung mengirim status `out` tanpa mengambil foto baru dan tan
 - **WHEN** pengunjung menekan tombol Check Out
 - **THEN** kiosk tidak menampilkan capture foto dan tidak menjalankan validasi wajah
 
+#### Scenario: Layar check-out tanpa preview kamera
+
+- **WHEN** kiosk menampilkan layar verifikasi untuk Check Out
+- **THEN** panel preview kamera disembunyikan, kartu pengunjung digeser ke atas, dan teks tidak mengklaim ada pengambilan foto
+
 #### Scenario: Check Out gagal
 
 - **WHEN** pengiriman status `out` gagal

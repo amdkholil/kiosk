@@ -52,9 +52,10 @@ class _FakeCamera implements CameraService {
 }
 
 class _FakeDetector implements FaceLandmarkDetector {
-  _FakeDetector({required this.faceDetected});
+  _FakeDetector({required this.faceDetected, this.landmarks = false});
 
   final bool faceDetected;
+  final bool landmarks;
 
   @override
   Future<FaceObservation> detect(GrayImage image) async {
@@ -64,6 +65,18 @@ class _FakeDetector implements FaceLandmarkDetector {
       faceSizeRatio: faceDetected ? 0.2 : 0,
       box: faceDetected
           ? const NormalizedBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9)
+          : null,
+      leftEye: landmarks && faceDetected
+          ? const NormalizedPoint(0.35, 0.35)
+          : null,
+      rightEye: landmarks && faceDetected
+          ? const NormalizedPoint(0.65, 0.35)
+          : null,
+      nose: landmarks && faceDetected
+          ? const NormalizedPoint(0.5, 0.55)
+          : null,
+      mouth: landmarks && faceDetected
+          ? const NormalizedPoint(0.5, 0.75)
           : null,
     );
   }
@@ -88,6 +101,8 @@ Widget _host({
   VoidCallback? onCancel,
   bool hideAction = false,
   FaceMonitor? faceMonitor,
+  bool showLandmarkLabels = false,
+  bool showFaceBox = true,
 }) {
   return MaterialApp(
     home: VerifyScreen(
@@ -99,6 +114,8 @@ Widget _host({
       onCancel: onCancel,
       hideAction: hideAction,
       faceMonitor: faceMonitor,
+      showLandmarkLabels: showLandmarkLabels,
+      showFaceBox: showFaceBox,
     ),
   );
 }
@@ -137,6 +154,12 @@ void main() {
     expect(find.text('Check Out'), findsOneWidget);
     expect(find.text('CHECKED IN'), findsOneWidget);
     expect(find.text('CHECK-OUT'), findsOneWidget);
+    expect(find.byKey(const Key('verify-camera')), findsNothing);
+    expect(find.text('No photo is taken for check-out.'), findsOneWidget);
+    expect(
+      find.text('A photo is captured for security verification.'),
+      findsNothing,
+    );
   });
 
   testWidgets('kamera belum siap tetap menampilkan panduan oval', (
@@ -226,6 +249,79 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
 
     expect(find.text('FACE DETECTED'), findsOneWidget);
+    expect(find.byKey(const Key('live-face-box')), findsOneWidget);
+  });
+
+  testWidgets('badge statis FACE CHECK tanpa monitor', (tester) async {
+    await _pump(tester, _host(cameraReady: true));
+
+    expect(find.text('FACE CHECK'), findsOneWidget);
+    expect(find.byKey(const Key('live-face-box')), findsNothing);
+  });
+
+  testWidgets('kotak disembunyikan tetapi badge tetap live', (tester) async {
+    final monitor = FaceMonitor(
+      camera: _FakeCamera(),
+      detector: _FakeDetector(faceDetected: true, landmarks: true),
+      interval: const Duration(milliseconds: 10),
+    );
+    addTearDown(monitor.dispose);
+    await _pump(
+      tester,
+      _host(
+        cameraReady: true,
+        preview: const ColoredBox(color: Colors.black),
+        faceMonitor: monitor,
+        showLandmarkLabels: true,
+        showFaceBox: false,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+
+    expect(find.text('FACE DETECTED'), findsOneWidget);
+    expect(find.byKey(const Key('live-face-box')), findsNothing);
+  });
+
+  testWidgets('label landmark tampil saat setting aktif', (tester) async {
+    final monitor = FaceMonitor(
+      camera: _FakeCamera(),
+      detector: _FakeDetector(faceDetected: true, landmarks: true),
+      interval: const Duration(milliseconds: 10),
+    );
+    addTearDown(monitor.dispose);
+    await _pump(
+      tester,
+      _host(
+        cameraReady: true,
+        preview: const ColoredBox(color: Colors.black),
+        faceMonitor: monitor,
+        showLandmarkLabels: true,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+
+    expect(find.byKey(const Key('live-face-box')), findsOneWidget);
+    expect(monitor.state.leftEye, isNotNull);
+    expect(monitor.state.nose, isNotNull);
+  });
+
+  testWidgets('label landmark mati secara default', (tester) async {
+    final monitor = FaceMonitor(
+      camera: _FakeCamera(),
+      detector: _FakeDetector(faceDetected: true, landmarks: true),
+      interval: const Duration(milliseconds: 10),
+    );
+    addTearDown(monitor.dispose);
+    await _pump(
+      tester,
+      _host(
+        cameraReady: true,
+        preview: const ColoredBox(color: Colors.black),
+        faceMonitor: monitor,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+
     expect(find.byKey(const Key('live-face-box')), findsOneWidget);
   });
 }

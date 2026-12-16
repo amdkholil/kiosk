@@ -85,6 +85,8 @@ class AppConfig {
     required this.maxGetRetries,
     required this.manualEntryEnabled,
     required this.manualEntryVisible,
+    required this.faceLandmarkLabels,
+    required this.faceOverlayEnabled,
     required this.themeMode,
   });
 
@@ -116,6 +118,14 @@ class AppConfig {
   final int maxGetRetries;
   final bool manualEntryEnabled;
   final bool manualEntryVisible;
+
+  /// Menggambar titik + label landmark (mata, hidung, mulut) di overlay
+  /// kamera. Bantuan teknisi; default mati agar layar pengunjung tetap bersih.
+  final bool faceLandmarkLabels;
+
+  /// Kotak wajah (+label landmark bila aktif) di overlay kamera.
+  /// Default mati; badge status wajah tetap live.
+  final bool faceOverlayEnabled;
 
   /// `dark` atau `light`. Dibaca sekali saat startup; perubahan runtime
   /// disimpan kembali ke config oleh saklar tema.
@@ -194,6 +204,8 @@ class AppConfig {
       maxGetRetries: _readInt(json, 'max_get_retries', 2),
       manualEntryEnabled: _readBool(json, 'manual_entry_enabled', true),
       manualEntryVisible: _readBool(json, 'manual_entry_visible', false),
+      faceLandmarkLabels: _readBool(json, 'face_landmark_labels', false),
+      faceOverlayEnabled: _readBool(json, 'face_overlay_enabled', false),
       themeMode: _readThemeMode(json),
     );
     config.validate();

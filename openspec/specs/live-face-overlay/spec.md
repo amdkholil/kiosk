@@ -100,3 +100,31 @@ Analisis live SHALL memakai frame terbaru tanpa antrean frame, dan SHALL berhent
 
 - **WHEN** pemrosesan lebih lambat dari interval 3 FPS
 - **THEN** kiosk hanya memakai frame terbaru dan tidak menyimpan antrean frame lama
+
+### Requirement: Overlay wajah dapat dimatikan
+
+Jika `face_overlay_enabled` mati (default), kiosk menyembunyikan kotak wajah (termasuk titik dan label landmark) tetapi badge status wajah tetap live (`FACE DETECTED`/`NO FACE`). Analisis live tetap jalan untuk badge; gate capture tetap berjalan normal karena jalurnya terpisah dari overlay.
+
+#### Scenario: Overlay dimatikan tetapi wajah terdeteksi
+
+- **WHEN** `face_overlay_enabled=false` dan wajah terdeteksi
+- **THEN** badge menampilkan `FACE DETECTED` dan tidak ada kotak wajah
+
+#### Scenario: Overlay diaktifkan
+
+- **WHEN** `face_overlay_enabled=true`
+- **THEN** kotak wajah tampil; titik dan label landmark tampil bila `face_landmark_labels` aktif
+
+### Requirement: Label landmark opsional untuk teknisi
+
+Jika `face_landmark_labels` aktif, kiosk SHALL menggambar titik beserta label teks (mata kiri, mata kanan, hidung, mulut) pada posisi landmark dari analisis terbaru; jika mati (default), hanya badge dan bounding box yang tampil. Titik tanpa koordinat valid MUST NOT digambar dan tidak mengubah keputusan gate.
+
+#### Scenario: Setting aktif dengan landmark tersedia
+
+- **WHEN** `face_landmark_labels=true` dan analisis terbaru memuat titik landmark valid
+- **THEN** overlay menampilkan titik dan label teksnya sejajar posisi wajah
+
+#### Scenario: Setting mati
+
+- **WHEN** `face_landmark_labels=false`
+- **THEN** overlay tidak menampilkan titik maupun label landmark
