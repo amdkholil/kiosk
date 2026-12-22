@@ -28,6 +28,10 @@ tetap disimpan. File lain di folder log tidak disentuh.
 - Kegagalan CRM memuat `url`, `method`, `error_type` (`timeout`, `connection`,
   `http`, `bad_certificate`, `unknown`), `duration_ms`, dan `status_code`
   bila ada.
+- Tombol **Test** di halaman konfigurasi juga mencatat hasil tes koneksi/login:
+  `Connection test OK` (INFO) saat berhasil atau `Connection test failed`
+  dengan `reason` (`auth`, `http`, `timeout`, `transport`, `invalid_url`,
+  `missing_credentials`) bila gagal; password tidak pernah ditulis.
 - Nilai dengan kunci sensitif (`password`, `username`, `authorization`,
   `token`, `secret`, `photo_data`, `credential`, `api_key`) ditulis sebagai
   `[REDACTED]`.

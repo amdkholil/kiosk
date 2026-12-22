@@ -9,6 +9,7 @@ import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../../core/ui/widgets/kiosk_card.dart';
+import '../../data/crm/connection_tester.dart';
 import '../../../updater/data/github_releases_client.dart';
 import '../../../updater/data/updater_service.dart';
 import '../../../updater/domain/update_status.dart';
@@ -22,6 +23,7 @@ class ConfigPage extends StatefulWidget {
     required this.onRestart,
     this.updater,
     this.onOpenLog,
+    this.connectionTester,
   });
 
   final ConfigStore store;
@@ -34,6 +36,9 @@ class ConfigPage extends StatefulWidget {
 
   /// Aksi buka file log; dapat diinjeksi untuk test.
   final Future<void> Function()? onOpenLog;
+
+  /// Penguji koneksi/login CRM; dapat diinjeksi untuk test.
+  final CrmConnectionTester? connectionTester;
 
   @override
   State<ConfigPage> createState() => _ConfigPageState();
@@ -55,17 +60,25 @@ class _ConfigPageState extends State<ConfigPage> {
   static const _basicSwitches = <String, String>{
     'fullscreen': 'Fullscreen',
     'manual_entry_enabled': 'Manual / HID input',
+    'title_bar_visible': 'Show title bar',
+  };
+
+  static const _diagnosticSwitches = <String, String>{
     'manual_entry_visible': 'Show visible input (debug)',
     'face_landmark_labels': 'Show face landmark labels (debug)',
     'face_overlay_enabled': 'Show live face overlay',
-    'title_bar_visible': 'Show title bar',
+    'tls_skip_verify': 'Skip TLS certificate check (unsafe)',
   };
 
   late final Map<String, TextEditingController> _controllers;
   late final Map<String, bool> _switches;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final GlobalKey _errorKey = GlobalKey();
   bool _passwordVisible = false;
   bool _saving = false;
   bool _saved = false;
+  bool _testing = false;
+  ConnectionTestResult? _testResult;
   String? _error;
   UpdateState _update = const UpdateState();
   int _lastProgressPercent = -1;
@@ -101,9 +114,99 @@ class _ConfigPageState extends State<ConfigPage> {
       'manual_entry_visible': config.manualEntryVisible,
       'face_landmark_labels': config.faceLandmarkLabels,
       'face_overlay_enabled': config.faceOverlayEnabled,
+      'tls_skip_verify': config.tlsSkipVerify,
       'title_bar_visible': config.titleBarVisible,
     };
     unawaited(_loadAppVersion());
+  }
+
+  Color _accentTextColor(BuildContext context) {
+    final theme = KioskTheme.of(context);
+    return theme.brightness == KioskBrightness.light
+        ? theme.amberDeep
+        : theme.amber;
+  }
+
+  Color _controlBorderColor(BuildContext context) {
+    final theme = KioskTheme.of(context);
+    return theme.brightness == KioskBrightness.light
+        ? const Color(0xFF8C7A65)
+        : theme.border;
+  }
+
+  ButtonStyle _outlinedButtonStyle(BuildContext context) {
+    final accent = _accentTextColor(context);
+    final border = _controlBorderColor(context);
+    return OutlinedButton.styleFrom(
+      foregroundColor: accent,
+      disabledForegroundColor: accent.withValues(alpha: 0.45),
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return BorderSide(color: border.withValues(alpha: 0.5));
+        }
+        return BorderSide(color: border);
+      }),
+    );
+  }
+
+  String? _validateField(String key) {
+    final raw = _controllers[key]!.text.trim();
+    switch (key) {
+      case 'crm_base_url':
+        final parsed = Uri.tryParse(raw);
+        if (raw.isEmpty ||
+            parsed == null ||
+            !parsed.hasScheme ||
+            parsed.host.isEmpty ||
+            !(parsed.scheme == 'http' || parsed.scheme == 'https')) {
+          return 'URL harus diawali http:// atau https:// dan valid';
+        }
+        return null;
+      case 'username':
+      case 'password':
+        final user = _controllers['username']!.text.trim();
+        final pass = _controllers['password']!.text;
+        if ((user.isEmpty) != (pass.isEmpty)) {
+          return 'Username dan password harus diisi bersama-sama';
+        }
+        return null;
+      case 'scanner_baud_rate':
+        final value = int.tryParse(raw);
+        if (value == null || value <= 0) {
+          return 'Baud rate harus bilangan bulat > 0';
+        }
+        return null;
+      case 'camera_index':
+        final value = int.tryParse(raw);
+        if (value == null || value < 0) {
+          return 'Camera index harus bilangan bulat >= 0';
+        }
+        return null;
+      case 'camera_width':
+      case 'camera_height':
+      case 'idle_timeout_ms':
+        final value = int.tryParse(raw);
+        if (value == null || value <= 0) {
+          return '${_basicFields[key]} harus bilangan bulat > 0';
+        }
+        return null;
+    }
+    return null;
+  }
+
+  void _scrollToError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _errorKey.currentContext;
+      if (!mounted || target == null) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 250),
+        alignment: 0.9,
+      );
+    });
   }
 
   Future<void> _loadAppVersion() async {
@@ -277,10 +380,19 @@ class _ConfigPageState extends State<ConfigPage> {
     if (_saving) {
       return;
     }
+    if (!(_formKey.currentState?.validate() ?? true)) {
+      setState(() {
+        _error = 'Periksa kembali field yang ditandai.';
+        _saved = false;
+      });
+      _scrollToError();
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
       _saved = false;
+      _testResult = null;
     });
     try {
       await widget.store.save(_patch());
@@ -293,10 +405,12 @@ class _ConfigPageState extends State<ConfigPage> {
     } on ConfigException catch (error) {
       if (mounted) {
         setState(() => _error = error.message);
+        _scrollToError();
       }
     } catch (error) {
       if (mounted) {
         setState(() => _error = 'Gagal menyimpan: $error');
+        _scrollToError();
       }
     } finally {
       if (mounted) {
@@ -318,116 +432,209 @@ class _ConfigPageState extends State<ConfigPage> {
     } catch (error) {
       if (mounted) {
         setState(() => _error = 'Gagal membuka file log: $error');
+        _scrollToError();
       }
+    }
+  }
+
+  Future<void> _testConnection() async {
+    if (_testing) {
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _testResult = null;
+    });
+    final tester =
+        widget.connectionTester ??
+        CrmConnectionTester(timeout: widget.initialConfig.requestTimeout);
+    final result = await tester.test(
+      baseUrl: _controllers['crm_base_url']!.text,
+      username: _controllers['username']!.text,
+      password: _controllers['password']!.text,
+      skipTlsVerify: _switches['tls_skip_verify'] ?? false,
+    );
+    if (mounted) {
+      setState(() {
+        _testing = false;
+        _testResult = result;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = KioskTheme.of(context);
     return Scaffold(
-      backgroundColor: KioskTheme.of(context).background,
+      backgroundColor: theme.background,
       body: SafeArea(
-        child:
-       Center(child:
-        Container(
-          padding: const EdgeInsets.all(KioskSpacing.page),
-          width: 500,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  Text(
-                    'KONFIGURASI KIOSK',
-                    style: KioskText.style(
-                      size: 14,
-                      color: KioskTheme.of(context).amber,
-                      weight: FontWeight.bold,
-                    ).copyWith(letterSpacing: 1),
-                  ),
-                  OutlinedButton(
-                    onPressed: widget.onClose,
-                    child: Text("Kembali"),
-                  )
-                ],
-              ),
-              const SizedBox(height: KioskSpacing.lg),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _section(
-                        'Basic',
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.all(KioskSpacing.page),
+            width: 500,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      'KONFIGURASI KIOSK',
+                      style: KioskText.style(
+                        size: 14,
+                        color: _accentTextColor(context),
+                        weight: FontWeight.bold,
+                      ).copyWith(letterSpacing: 1),
+                    ),
+                    OutlinedButton(
+                      style: _outlinedButtonStyle(context),
+                      onPressed: widget.onClose,
+                      child: const Text('Kembali'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KioskSpacing.lg),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          for (final entry in _basicFields.entries)
-                            _field(
-                              entry.key,
-                              entry.value,
-                              obscure:
-                                  entry.key == 'password' && !_passwordVisible,
-                              suffix: entry.key == 'password'
-                                  ? _revealButton()
-                                  : null,
-                            ),
-                          for (final entry in _basicSwitches.entries)
-                            _switch(entry.key, entry.value),
-                          const SizedBox(height: KioskSpacing.sm),
-                          OutlinedButton(
-                            key: const Key('config-open-log'),
-                            onPressed: _openLog,
-                            child: const Text('Buka File Log'),
+                          _section(
+                            'Basic',
+                            children: <Widget>[
+                              for (final entry in _basicFields.entries)
+                                _field(
+                                  entry.key,
+                                  entry.value,
+                                  obscure:
+                                      entry.key == 'password' &&
+                                      !_passwordVisible,
+                                  suffix: entry.key == 'password'
+                                      ? _revealButton()
+                                      : null,
+                                ),
+                              for (final entry in _basicSwitches.entries)
+                                _switch(entry.key, entry.value),
+                            ],
                           ),
+                          const SizedBox(height: KioskSpacing.lg),
+                          _section(
+                            'Koneksi & Diagnostik',
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      key: const Key('config-open-log'),
+                                      style: _outlinedButtonStyle(context),
+                                      onPressed: _openLog,
+                                      child: const Text('Buka File Log'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: KioskSpacing.sm),
+                                  OutlinedButton(
+                                    key: const Key('config-test-connection'),
+                                    style: _outlinedButtonStyle(context),
+                                    onPressed: _testing
+                                        ? null
+                                        : _testConnection,
+                                    child: Text(
+                                      _testing ? 'Menguji...' : 'Tes Koneksi',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (_testResult != null) ...<Widget>[
+                                const SizedBox(height: KioskSpacing.sm),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _testResult!.message,
+                                    key: const Key('config-test-result'),
+                                    style: KioskText.style(
+                                      size: 13,
+                                      color: _testResult!.ok
+                                          ? theme.success
+                                          : theme.danger,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: KioskSpacing.sm),
+                              for (final entry
+                                  in _diagnosticSwitches.entries)
+                                _switch(
+                                  entry.key,
+                                  entry.value,
+                                  subtitle: entry.key == 'tls_skip_verify'
+                                      ? 'Tidak aman — hanya untuk diagnostik darurat.'
+                                      : null,
+                                ),
+                            ],
+                          ),
+                          if (widget.updater != null) ...<Widget>[
+                            const SizedBox(height: KioskSpacing.lg),
+                            _updateSection(),
+                          ],
+                          if (_error != null) ...<Widget>[
+                            const SizedBox(height: KioskSpacing.md),
+                            KeyedSubtree(
+                              key: _errorKey,
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _error!,
+                                  key: const Key('config-error'),
+                                  style: KioskText.style(
+                                    size: 13,
+                                    color: theme.danger,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (_saved) ...<Widget>[
+                            const SizedBox(height: KioskSpacing.md),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                'Tersimpan. Restart diperlukan untuk menerapkan perubahan.',
+                                key: const Key('config-saved'),
+                                style: KioskText.style(
+                                  size: 13,
+                                  color: theme.success,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: KioskSpacing.xl),
                         ],
                       ),
-                      if (widget.updater != null) _updateSection(),
-                      if (_error != null) ...<Widget>[
-                        const SizedBox(height: KioskSpacing.md),
-                        Text(
-                          _error!,
-                          key: const Key('config-error'),
-                          style: KioskText.style(
-                            size: 13,
-                            color: KioskTheme.of(context).danger,
-                          ),
-                        ),
-                      ],
-                      if (_saved) ...<Widget>[
-                        const SizedBox(height: KioskSpacing.md),
-                        Text(
-                          'Tersimpan. Restart diperlukan untuk menerapkan perubahan.',
-                          key: const Key('config-saved'),
-                          style: KioskText.style(
-                            size: 13,
-                            color: KioskTheme.of(context).success,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: KioskSpacing.xl),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              ElevatedButton(
-                key: const Key('config-save'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: KioskTheme.of(context).amber,
-                  foregroundColor: KioskTheme.of(context).text,
+                ElevatedButton(
+                  key: const Key('config-save'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: theme.amber,
+                    foregroundColor: theme.ink,
+                  ),
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Menyimpan...' : 'Simpan Config'),
                 ),
-                onPressed: _saving ? null : _save,
-                child: Text( _saving ? 'Menyimpan...' : 'Simpan Config'),
+                const SizedBox(height: KioskSpacing.md),
+                OutlinedButton(
+                  key: const Key('config-restart'),
+                  style: _outlinedButtonStyle(context),
+                  onPressed: _saved ? _restart : null,
+                  child: const Text('Restart Now'),
                 ),
-              const SizedBox(height: KioskSpacing.md),
-              OutlinedButton(
-                key: const Key('config-restart'),
-                onPressed: _saved ? _restart : null,
-                child: Text('Restart Now'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-         )
       ),
     );
   }
@@ -441,7 +648,7 @@ class _ConfigPageState extends State<ConfigPage> {
             title.toUpperCase(),
             style: KioskText.style(
               size: 12,
-              color: KioskTheme.of(context).amber,
+              color: _accentTextColor(context),
               weight: FontWeight.bold,
             ).copyWith(letterSpacing: 2),
           ),
@@ -458,45 +665,85 @@ class _ConfigPageState extends State<ConfigPage> {
     bool obscure = false,
     Widget? suffix,
   }) {
+    final theme = KioskTheme.of(context);
+    final border = _controlBorderColor(context);
+    final accent = _accentTextColor(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: KioskSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            label,
-            style: KioskText.style(size: 12, color: KioskTheme.of(context).textSecondary),
-          ),
-          const SizedBox(height: KioskSpacing.xs),
-          TextField(
-            key: Key('config-$key'),
-            controller: _controllers[key],
-            obscureText: obscure,
-            style: KioskText.style(size: 15, color: KioskTheme.of(context).text),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: KioskTheme.of(context).elevated,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(KioskRadii.action),
-                borderSide: BorderSide(color: KioskTheme.of(context).border),
+      child: FormField<String>(
+        validator: (_) => _validateField(key),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        builder: (field) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                label,
+                style: KioskText.style(
+                  size: 12,
+                  color: theme.textSecondary,
+                ),
               ),
-              suffixIcon: suffix,
-            ),
-          ),
-        ],
+              const SizedBox(height: KioskSpacing.xs),
+              TextField(
+                key: Key('config-$key'),
+                controller: _controllers[key],
+                obscureText: obscure,
+                onChanged: field.didChange,
+                style: KioskText.style(size: 15, color: theme.text),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: theme.elevated,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(KioskRadii.action),
+                    borderSide: BorderSide(color: border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(KioskRadii.action),
+                    borderSide: BorderSide(color: border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(KioskRadii.action),
+                    borderSide: BorderSide(color: accent, width: 1.8),
+                  ),
+                  suffixIcon: suffix,
+                ),
+              ),
+              if (field.hasError) ...<Widget>[
+                const SizedBox(height: KioskSpacing.xs),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    field.errorText!,
+                    key: Key('config-$key-error'),
+                    style: KioskText.style(size: 12, color: theme.danger),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _switch(String key, String label) {
+  Widget _switch(String key, String label, {String? subtitle}) {
+    final theme = KioskTheme.of(context);
+    final danger = key == 'tls_skip_verify';
     return SwitchListTile(
       key: Key('config-$key'),
       value: _switches[key] ?? false,
       title: Text(
         label,
-        style: KioskText.style(size: 13, color: KioskTheme.of(context).text),
+        style: KioskText.style(size: 13, color: theme.text),
       ),
-      activeColor: KioskTheme.of(context).amber,
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: KioskText.style(size: 11, color: theme.textMuted),
+            ),
+      activeColor: danger ? theme.danger : theme.amber,
       onChanged: (value) {
         setState(() => _switches[key] = value);
       },
@@ -530,6 +777,7 @@ class _ConfigPageState extends State<ConfigPage> {
             Expanded(
               child: OutlinedButton(
                 key: const Key('update-check'),
+                style: _outlinedButtonStyle(context),
                 onPressed: !supported || _updateBusy || !_update.canCheck
                     ? null
                     : _checkUpdate,
@@ -546,7 +794,7 @@ class _ConfigPageState extends State<ConfigPage> {
                 key: const Key('update-install'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: KioskTheme.of(context).amber,
-                  foregroundColor: KioskTheme.of(context).text,
+                  foregroundColor: KioskTheme.of(context).ink,
                 ),
                 onPressed: !supported ||
                         _updateBusy ||
@@ -608,6 +856,9 @@ class _ConfigPageState extends State<ConfigPage> {
   Widget _revealButton() {
     return IconButton(
       key: const Key('config-password-reveal'),
+      tooltip: _passwordVisible
+          ? 'Sembunyikan password'
+          : 'Tampilkan password',
       icon: Icon(
         _passwordVisible ? Icons.visibility_off : Icons.visibility,
         color: KioskTheme.of(context).textSecondary,

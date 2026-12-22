@@ -65,6 +65,17 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `manual_entry_visible` | tidak | `false` | Tampilkan field input kode yang terlihat di layar idle untuk pengujian tanpa scanner; hanya berlaku jika `manual_entry_enabled=true` |
 | `face_landmark_labels` | tidak | `false` | Gambar titik + label landmark (mata, hidung, mulut) di overlay kamera untuk teknisi |
 | `face_overlay_enabled` | tidak | `false` | Tampilkan kotak wajah (+label landmark bila aktif) di overlay kamera; badge status wajah tetap live |
+| `tls_skip_verify` | tidak | `false` | Lewati verifikasi sertifikat TLS untuk semua permintaan HTTPS aplikasi (tidak aman; hanya untuk darurat) |
+
+## Tes koneksi & login
+
+Tombol **Test** di samping **Buka File Log** (halaman konfigurasi) mencoba
+koneksi dan Basic Auth memakai nilai form yang sedang diisi (`crm_base_url`,
+`username`, `password`, dan switch `tls_skip_verify`) lewat
+`GET /api/kiosk/carousel`. Hasil tampil di bawah tombol: berhasil (HTTP 200),
+login gagal (401/403), HTTP error lain, atau gagal terhubung/timeout. Tes ini
+tidak menyimpan config; tekan **Simpan Config** lalu **Restart Now** untuk
+menerapkan.
 
 ## Scanner serial
 

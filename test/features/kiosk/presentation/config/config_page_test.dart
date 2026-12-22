@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rebuild_flutter/core/async/cancellation.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/config/config_store.dart';
+import 'package:rebuild_flutter/features/kiosk/data/crm/connection_tester.dart';
+import 'package:rebuild_flutter/features/kiosk/data/crm/http_transport.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/config/config_page.dart';
 
 AppConfig _config() {
@@ -40,11 +43,45 @@ class FakeConfigStore implements ConfigStore {
   }
 }
 
+class _FakeTransport implements HttpTransport {
+  _FakeTransport(this.statusCode);
+
+  final int statusCode;
+  Uri? lastUrl;
+  String? lastAuth;
+
+  @override
+  Future<HttpResponseData> get(
+    Uri url, {
+    required Duration timeout,
+    Map<String, String>? headers,
+    String? basicAuth,
+    CancellationToken? cancelToken,
+  }) async {
+    lastUrl = url;
+    lastAuth = basicAuth;
+    return HttpResponseData(statusCode: statusCode, body: '{}');
+  }
+
+  @override
+  Future<HttpResponseData> put(
+    Uri url, {
+    required String body,
+    required Duration timeout,
+    Map<String, String>? headers,
+    String? basicAuth,
+    CancellationToken? cancelToken,
+  }) async {
+    throw UnimplementedError();
+  }
+}
+
 Widget _host({
   required ConfigStore store,
   required VoidCallback onClose,
   required Future<void> Function() onRestart,
   Future<void> Function()? onOpenLog,
+  CrmConnectionTester? connectionTester,
 }) {
   return MaterialApp(
     home: ConfigPage(
@@ -53,6 +90,7 @@ Widget _host({
       onClose: onClose,
       onRestart: onRestart,
       onOpenLog: onOpenLog,
+      connectionTester: connectionTester,
     ),
   );
 }
@@ -72,8 +110,17 @@ void main() {
     expect(find.byKey(const Key('config-pass_ratio')), findsNothing);
     expect(find.byKey(const Key('config-title_bar_visible')), findsOneWidget);
     expect(find.byKey(const Key('config-face_overlay_enabled')), findsOneWidget);
+    expect(find.byKey(const Key('config-tls_skip_verify')), findsOneWidget);
     expect(find.byKey(const Key('config-open-log')), findsOneWidget);
+    expect(find.byKey(const Key('config-test-connection')), findsOneWidget);
+    expect(find.text('Tes Koneksi'), findsOneWidget);
     expect(find.text('Buka File Log'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('config-password-reveal')))
+          .tooltip,
+      'Tampilkan password',
+    );
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('config-password')))
@@ -112,12 +159,50 @@ void main() {
     expect(store.saved, isNotNull);
     expect(store.saved!['crm_base_url'], 'https://old.example.com/');
     expect(store.saved!['title_bar_visible'], isFalse);
+    expect(store.saved!['tls_skip_verify'], isFalse);
     expect(find.byKey(const Key('config-saved')), findsOneWidget);
     expect(restarts, 0);
 
     await tester.tap(find.byKey(const Key('config-restart')));
     await tester.pumpAndSettle();
     expect(restarts, 1);
+  });
+
+  testWidgets('switch tls_skip_verify tersimpan true', (tester) async {
+    final store = FakeConfigStore();
+    await tester.pumpWidget(
+      _host(store: store, onClose: () {}, onRestart: () async {}),
+    );
+
+    final sw = find.byKey(const Key('config-tls_skip_verify'));
+    await tester.ensureVisible(sw);
+    await tester.tap(sw);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('config-save')));
+    await tester.pumpAndSettle();
+
+    expect(store.saved, isNotNull);
+    expect(store.saved!['tls_skip_verify'], isTrue);
+  });
+
+  testWidgets('validasi field menampilkan error inline dan tidak menyimpan', (
+    tester,
+  ) async {
+    final store = FakeConfigStore();
+    await tester.pumpWidget(
+      _host(store: store, onClose: () {}, onRestart: () async {}),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('config-crm_base_url')),
+      'bukan-url',
+    );
+    await tester.tap(find.byKey(const Key('config-save')));
+    await tester.pumpAndSettle();
+
+    expect(store.saved, isNull);
+    expect(find.byKey(const Key('config-crm_base_url-error')), findsOneWidget);
+    expect(find.byKey(const Key('config-error')), findsOneWidget);
   });
 
   testWidgets('error simpan ditampilkan', (tester) async {
@@ -134,6 +219,54 @@ void main() {
 
     expect(find.byKey(const Key('config-error')), findsOneWidget);
     expect(find.textContaining('gagal validasi'), findsOneWidget);
+  });
+
+  testWidgets('tombol Test memakai isi form dan menampilkan hasil berhasil', (
+    tester,
+  ) async {
+    final transport = _FakeTransport(200);
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        connectionTester: CrmConnectionTester(transport: transport),
+      ),
+    );
+
+    final button = find.byKey(const Key('config-test-connection'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(
+      transport.lastUrl.toString(),
+      'https://old.example.com/api/kiosk/carousel',
+    );
+    expect(transport.lastAuth, 'user:secret');
+    expect(find.byKey(const Key('config-test-result')), findsOneWidget);
+    expect(find.textContaining('login berhasil'), findsOneWidget);
+  });
+
+  testWidgets('tombol Test menampilkan login gagal saat HTTP 401', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        connectionTester: CrmConnectionTester(transport: _FakeTransport(401)),
+      ),
+    );
+
+    final button = find.byKey(const Key('config-test-connection'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('config-test-result')), findsOneWidget);
+    expect(find.textContaining('Login gagal'), findsOneWidget);
   });
 
   testWidgets('tombol buka file log memanggil callback', (tester) async {

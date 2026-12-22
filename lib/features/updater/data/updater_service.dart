@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/network/kiosk_http_client.dart';
 import '../../../features/kiosk/data/crm/dio_transport.dart';
 import '../domain/app_version.dart';
 import '../domain/update_status.dart';
@@ -21,18 +22,26 @@ class UpdaterService {
     UpdateDownloader? downloader,
     UpdateLauncher? launcher,
     Dio? dio,
+    bool skipTlsVerify = false,
     Future<AppVersion?> Function()? currentVersionOverride,
     bool? supportedOverride,
-  })  : _dio = dio ?? Dio(),
+  })  : _dio = dio ?? createKioskDio(skipTlsVerify: skipTlsVerify),
         _currentVersionOverride = currentVersionOverride,
         _supportedOverride = supportedOverride,
        _client =
            client ??
            GithubReleasesClient(
-             transport: DioTransport(connectTimeout: _connectTimeout),
+             transport: DioTransport(
+               connectTimeout: _connectTimeout,
+               skipTlsVerify: skipTlsVerify,
+             ),
              repo: repo,
            ),
-       _downloader = downloader ?? UpdateDownloader(dio: dio),
+       _downloader =
+           downloader ??
+           UpdateDownloader(
+             dio: dio ?? createKioskDio(skipTlsVerify: skipTlsVerify),
+           ),
        _launcher = launcher ?? UpdateLauncher();
 
   static const Duration _connectTimeout = Duration(seconds: 15);

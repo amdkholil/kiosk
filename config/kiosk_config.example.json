@@ -55,5 +55,6 @@
   "manual_entry_enabled": true,
   "manual_entry_visible": false,
   "face_landmark_labels": false,
-  "face_overlay_enabled": false
+  "face_overlay_enabled": false,
+  "tls_skip_verify": false
 }

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/async/cancellation.dart';
 import '../../../../core/logging/kiosk_file_logger.dart';
+import '../../../../core/network/kiosk_http_client.dart';
 import 'http_transport.dart';
 
 class DioTransport implements HttpTransport {
@@ -12,13 +13,12 @@ class DioTransport implements HttpTransport {
     required Duration connectTimeout,
     Dio? dio,
     KioskFileLogger? fileLogger,
+    bool skipTlsVerify = false,
   }) : _dio =
            dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: connectTimeout,
-               validateStatus: (_) => true,
-             ),
+           createKioskDio(
+             connectTimeout: connectTimeout,
+             skipTlsVerify: skipTlsVerify,
            ),
        _fileLogger = fileLogger;
 

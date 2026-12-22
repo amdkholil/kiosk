@@ -51,7 +51,14 @@ KioskBrightness _initialBrightness(AppConfig config) {
 class KioskServices {
   KioskServices(this.config, {this.configStore}) {
     themeController = KioskThemeController(_initialBrightness(config));
-    final transport = DioTransport(connectTimeout: config.requestTimeout);
+    updater = UpdaterService(
+      repo: 'amdkholil/kiosk',
+      skipTlsVerify: config.tlsSkipVerify,
+    );
+    final transport = DioTransport(
+      connectTimeout: config.requestTimeout,
+      skipTlsVerify: config.tlsSkipVerify,
+    );
     final crmApi = CrmApi(config: config, transport: transport);
     final policy = FaceVisibilityPolicy(thresholds: config.thresholds);
     final gate = MultiFrameGate(
@@ -111,7 +118,7 @@ class KioskServices {
   late final FaceMonitor faceMonitor;
   late final MediaCubit media;
   late final KioskAudio audio;
-  final UpdaterService updater = UpdaterService(repo: 'amdkholil/kiosk');
+  late final UpdaterService updater;
   late final KioskThemeController themeController;
   SerialQrInputSource? _serialInput;
   StreamSubscription<String>? _serialSubscription;

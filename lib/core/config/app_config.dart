@@ -88,6 +88,7 @@ class AppConfig {
     required this.faceLandmarkLabels,
     required this.faceOverlayEnabled,
     required this.themeMode,
+    required this.tlsSkipVerify,
   });
 
   final int version;
@@ -130,6 +131,10 @@ class AppConfig {
   /// `dark` atau `light`. Dibaca sekali saat startup; perubahan runtime
   /// disimpan kembali ke config oleh saklar tema.
   final String themeMode;
+
+  /// `true` = bypass verifikasi sertifikat TLS (tidak aman, untuk darurat).
+  /// Default `false` (verifikasi ketat; root SSL.com tetap ditambahkan).
+  final bool tlsSkipVerify;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final version = _readInt(json, 'version', 1);
@@ -207,6 +212,7 @@ class AppConfig {
       faceLandmarkLabels: _readBool(json, 'face_landmark_labels', false),
       faceOverlayEnabled: _readBool(json, 'face_overlay_enabled', false),
       themeMode: _readThemeMode(json),
+      tlsSkipVerify: _readBool(json, 'tls_skip_verify', false),
     );
     config.validate();
     return config;

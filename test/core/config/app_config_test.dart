@@ -106,6 +106,14 @@ void main() {
       );
     });
 
+    test('tls_skip_verify default false dan bisa diaktifkan', () {
+      expect(parse(baseJson()).tlsSkipVerify, isFalse);
+      expect(
+        parse(baseJson()..['tls_skip_verify'] = true).tlsSkipVerify,
+        isTrue,
+      );
+    });
+
     test('menolak URL CRM yang tidak valid', () {
       expect(
         () => parse(baseJson(crmBaseUrl: 'bukan-url')),

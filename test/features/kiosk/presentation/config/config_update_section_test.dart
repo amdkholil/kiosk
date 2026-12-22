@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/config/config_store.dart';
 import 'package:rebuild_flutter/core/async/cancellation.dart';
+import 'package:rebuild_flutter/core/ui/theme/design_tokens.dart';
+import 'package:rebuild_flutter/core/ui/widgets/kiosk_card.dart';
 import 'package:rebuild_flutter/features/kiosk/data/crm/http_transport.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/config/config_page.dart';
 import 'package:rebuild_flutter/features/updater/data/github_releases_client.dart';
@@ -225,5 +227,23 @@ void main() {
     }
     expect(find.textContaining('Checksum tidak cocok'), findsOneWidget);
     expect(launcher.launched, isNull);
+  });
+
+  testWidgets('jarak antar kartu Basic, Diagnostik, dan Update konsisten', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(768, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(_service()));
+    await tester.pump();
+
+    final cards = find.byType(KioskCard);
+    expect(cards, findsNWidgets(3));
+    for (var i = 0; i < 2; i++) {
+      final gap =
+          tester.getTopLeft(cards.at(i + 1)).dy -
+          tester.getBottomLeft(cards.at(i)).dy;
+      expect(gap, KioskSpacing.lg);
+    }
   });
 }

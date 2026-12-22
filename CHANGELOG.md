@@ -3,6 +3,29 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.9.0] - 2026-12-22
+
+### Added
+
+- Root CA publik `SSL.com TLS RSA Root CA 2022` dibundel ke trust store
+  aplikasi, sehingga koneksi HTTPS CRM di Windows tidak gagal
+  `CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate`.
+- Setting `tls_skip_verify` (default `false`) beserta switch **Skip TLS
+  certificate check (unsafe)** di halaman konfigurasi untuk bypass verifikasi
+  sertifikat TLS (darurat).
+- Tombol **Tes Koneksi** di samping **Buka File Log** untuk menguji koneksi dan
+  login Basic Auth memakai isian form; hasil tes tercatat di file log.
+- Validasi per field di halaman konfigurasi (URL CRM, pasangan username/
+  password, angka kamera/scanner/timeout) dengan pesan error inline.
+
+### Changed
+
+- Halaman konfigurasi dirapikan: section **Koneksi & Diagnostik** terpisah dari
+  Basic, jarak antar kartu 24px, peringatan pada switch TLS, tooltip pada ikon
+  password, dan pengumuman hasil/error via live region.
+- Kontras tema terang diperbaiki (teks aksen, border kontrol, tombol outlined)
+  dan kontras tombol amber di tema gelap.
+
 ## [2.8.1] - 2026-12-22
 
 ### Fixed
