@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show TlsException;
 
 import 'package:dio/dio.dart';
 
@@ -156,12 +157,22 @@ class DioTransport implements HttpTransport {
           throw TransportCancelledException('Permintaan dibatalkan');
         case DioExceptionType.badResponse:
         case DioExceptionType.unknown:
-          mapped = TransportConnectionException(
-            error.message ?? 'Kesalahan transport tidak diketahui',
-          );
-          errorType = error.type == DioExceptionType.badResponse
-              ? 'bad_response'
-              : 'unknown';
+          final underlying = error.error;
+          if (underlying is TlsException) {
+            mapped = TransportConnectionException(
+              'Sertifikat TLS server tidak valid: $underlying',
+            );
+            errorType = 'bad_certificate';
+          } else {
+            mapped = TransportConnectionException(
+              error.message ??
+                  underlying?.toString() ??
+                  'Kesalahan transport tidak diketahui',
+            );
+            errorType = error.type == DioExceptionType.badResponse
+                ? 'bad_response'
+                : 'unknown';
+          }
           break;
       }
       final statusCode = error.response?.statusCode;
@@ -173,6 +184,7 @@ class DioTransport implements HttpTransport {
           'duration_ms': stopwatch.elapsedMilliseconds,
           if (statusCode != null) 'status_code': statusCode,
           if (error.message != null) 'message': error.message,
+          if (error.error != null) 'cause': error.error.toString(),
         },
       );
       throw mapped;

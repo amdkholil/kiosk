@@ -3,6 +3,14 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.8.1] - 2026-12-22
+
+### Fixed
+
+- Log kegagalan transport kini menyertakan penyebab asli (`cause`) dan
+  memetakan error TLS/`HandshakeException` ke `bad_certificate`, sehingga
+  kegagalan HTTPS di Windows tidak lagi hanya tercatat sebagai `unknown`.
+
 ## [2.8.0] - 2026-12-22
 
 ### Added

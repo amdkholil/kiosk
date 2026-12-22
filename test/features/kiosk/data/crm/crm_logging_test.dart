@@ -97,6 +97,20 @@ class _ThrowingAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _HandshakeAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    throw const HandshakeException('CERTIFICATE_VERIFY_FAILED');
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   late Directory tempDir;
   late KioskFileLogger logger;
@@ -227,5 +241,35 @@ void main() {
     expect(text, contains('http://crm.test:8002/visitor/api/detail/V-3'));
     expect(text, contains('"error_type":"connection"'));
     expect(text, contains('"duration_ms":'));
+  });
+
+  test('HandshakeException dipetakan ke bad_certificate dan cause tercatat', () async {
+    final dio = Dio(BaseOptions(validateStatus: (_) => true));
+    dio.httpClientAdapter = _HandshakeAdapter();
+    final transport = DioTransport(
+      connectTimeout: const Duration(seconds: 1),
+      dio: dio,
+      fileLogger: logger,
+    );
+
+    await expectLater(
+      transport.get(
+        Uri.parse('https://crm.test:8002/visitor/api/detail/V-4'),
+        timeout: const Duration(seconds: 1),
+      ),
+      throwsA(
+        isA<TransportConnectionException>().having(
+          (error) => error.message,
+          'message',
+          contains('Sertifikat TLS server tidak valid'),
+        ),
+      ),
+    );
+
+    final text = readLog();
+    expect(text, contains('"error_type":"bad_certificate"'));
+    expect(text, contains('"cause":'));
+    expect(text, contains('CERTIFICATE_VERIFY_FAILED'));
+    expect(text, contains('https://crm.test:8002/visitor/api/detail/V-4'));
   });
 }
