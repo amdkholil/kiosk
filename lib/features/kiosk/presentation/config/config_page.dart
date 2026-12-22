@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/config/config_store.dart';
+import '../../../../core/logging/log_file_opener.dart';
 import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
@@ -20,6 +21,7 @@ class ConfigPage extends StatefulWidget {
     required this.onClose,
     required this.onRestart,
     this.updater,
+    this.onOpenLog,
   });
 
   final ConfigStore store;
@@ -29,6 +31,9 @@ class ConfigPage extends StatefulWidget {
 
   /// Null = section update disembunyikan (mis. test).
   final UpdaterService? updater;
+
+  /// Aksi buka file log; dapat diinjeksi untuk test.
+  final Future<void> Function()? onOpenLog;
 
   @override
   State<ConfigPage> createState() => _ConfigPageState();
@@ -307,6 +312,16 @@ class _ConfigPageState extends State<ConfigPage> {
     await widget.onRestart();
   }
 
+  Future<void> _openLog() async {
+    try {
+      await (widget.onOpenLog ?? openLatestLog)();
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Gagal membuka file log: $error');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -358,6 +373,12 @@ class _ConfigPageState extends State<ConfigPage> {
                             ),
                           for (final entry in _basicSwitches.entries)
                             _switch(entry.key, entry.value),
+                          const SizedBox(height: KioskSpacing.sm),
+                          OutlinedButton(
+                            key: const Key('config-open-log'),
+                            onPressed: _openLog,
+                            child: const Text('Buka File Log'),
+                          ),
                         ],
                       ),
                       if (widget.updater != null) _updateSection(),

@@ -9,6 +9,7 @@ import 'app.dart';
 import 'core/clock/clock.dart';
 import 'core/config/app_config.dart';
 import 'core/config/config_store.dart';
+import 'core/logging/kiosk_file_logger.dart';
 import 'core/logging/redacting_logger.dart';
 import 'features/camera/data/demo_camera_service.dart';
 import 'features/camera/data/uvc_camera_service.dart';
@@ -321,8 +322,59 @@ class KioskBlocObserver extends BlocObserver {
 }
 
 Widget bootstrapKiosk(AppConfig config, {ConfigStore? configStore}) {
+  installFileLogging();
   if (kDebugMode) {
     Bloc.observer = const KioskBlocObserver();
   }
   return KioskRoot(config: config, configStore: configStore);
+}
+
+bool _fileLoggingInstalled = false;
+
+/// Memasang logger file harian sebagai sink `debugPrint`, error global, dan
+/// membersihkan log yang melewati retensi 7 hari saat startup.
+void installFileLogging() {
+  if (_fileLoggingInstalled) {
+    return;
+  }
+  _fileLoggingInstalled = true;
+  final logger = KioskFileLogger();
+  KioskFileLogger.shared = logger;
+  logger.cleanupExpired();
+
+  final originalDebugPrint = debugPrint;
+  var suppressFileLog = false;
+  debugPrint = (String? message, {int? wrapWidth}) {
+    if (!suppressFileLog && message != null && message.isNotEmpty) {
+      logger.info(message);
+    }
+    originalDebugPrint(message, wrapWidth: wrapWidth);
+  };
+
+  final originalOnError = FlutterError.onError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    logger.error(
+      'FlutterError: ${details.exceptionAsString()}',
+      data: <String, Object?>{
+        'library': details.library,
+        if (details.context != null)
+          'context': details.context!.toDescription(),
+      },
+    );
+    suppressFileLog = true;
+    try {
+      originalOnError?.call(details);
+    } finally {
+      suppressFileLog = false;
+    }
+  };
+
+  final originalPlatformError = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    logger.error(
+      'Uncaught error: $error',
+      data: <String, Object?>{'stack': stack.toString()},
+    );
+    return originalPlatformError?.call(error, stack) ?? false;
+  };
 }

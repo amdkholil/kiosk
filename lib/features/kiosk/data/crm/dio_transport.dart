@@ -3,20 +3,28 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../../core/async/cancellation.dart';
+import '../../../../core/logging/kiosk_file_logger.dart';
 import 'http_transport.dart';
 
 class DioTransport implements HttpTransport {
-  DioTransport({required Duration connectTimeout, Dio? dio})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: connectTimeout,
-              validateStatus: (_) => true,
-            ),
-          );
+  DioTransport({
+    required Duration connectTimeout,
+    Dio? dio,
+    KioskFileLogger? fileLogger,
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: connectTimeout,
+               validateStatus: (_) => true,
+             ),
+           ),
+       _fileLogger = fileLogger;
 
   final Dio _dio;
+  final KioskFileLogger? _fileLogger;
+
+  KioskFileLogger get _logger => _fileLogger ?? KioskFileLogger.shared;
 
   @override
   Future<HttpResponseData> get(
@@ -29,6 +37,7 @@ class DioTransport implements HttpTransport {
     final dioToken = CancelToken();
     void listener() => dioToken.cancel();
     cancelToken?.addListener(listener);
+    final stopwatch = Stopwatch()..start();
     try {
       return await _send(
         () => _dio.getUri<dynamic>(
@@ -37,6 +46,8 @@ class DioTransport implements HttpTransport {
           cancelToken: dioToken,
         ),
         dioToken,
+        url: url,
+        stopwatch: stopwatch,
       );
     } finally {
       cancelToken?.removeListener(listener);
@@ -55,6 +66,7 @@ class DioTransport implements HttpTransport {
     final dioToken = CancelToken();
     void listener() => dioToken.cancel();
     cancelToken?.addListener(listener);
+    final stopwatch = Stopwatch()..start();
     try {
       return await _send(
         () => _dio.putUri<dynamic>(
@@ -68,6 +80,8 @@ class DioTransport implements HttpTransport {
           cancelToken: dioToken,
         ),
         dioToken,
+        url: url,
+        stopwatch: stopwatch,
       );
     } finally {
       cancelToken?.removeListener(listener);
@@ -98,8 +112,10 @@ class DioTransport implements HttpTransport {
 
   Future<HttpResponseData> _send(
     Future<Response<dynamic>> Function() request,
-    CancelToken cancelToken,
-  ) async {
+    CancelToken cancelToken, {
+    required Uri url,
+    required Stopwatch stopwatch,
+  }) async {
     try {
       final response = await request();
       final data = response.data;
@@ -114,26 +130,52 @@ class DioTransport implements HttpTransport {
       if (cancelToken.isCancelled || error.type == DioExceptionType.cancel) {
         throw TransportCancelledException('Permintaan dibatalkan');
       }
+      final TransportException mapped;
+      final String errorType;
       switch (error.type) {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.sendTimeout:
         case DioExceptionType.receiveTimeout:
         case DioExceptionType.transformTimeout:
-          throw TransportTimeoutException('Permintaan ke server timeout');
+          mapped = TransportTimeoutException('Permintaan ke server timeout');
+          errorType = 'timeout';
+          break;
         case DioExceptionType.connectionError:
-          throw TransportConnectionException('Failed to connect to server');
+          mapped = TransportConnectionException(
+            'Failed to connect to server',
+          );
+          errorType = 'connection';
+          break;
         case DioExceptionType.badCertificate:
-          throw TransportConnectionException(
+          mapped = TransportConnectionException(
             'Sertifikat TLS server tidak valid',
           );
+          errorType = 'bad_certificate';
+          break;
         case DioExceptionType.cancel:
           throw TransportCancelledException('Permintaan dibatalkan');
         case DioExceptionType.badResponse:
         case DioExceptionType.unknown:
-          throw TransportConnectionException(
+          mapped = TransportConnectionException(
             error.message ?? 'Kesalahan transport tidak diketahui',
           );
+          errorType = error.type == DioExceptionType.badResponse
+              ? 'bad_response'
+              : 'unknown';
+          break;
       }
+      final statusCode = error.response?.statusCode;
+      _logger.error(
+        'Transport error',
+        data: <String, Object?>{
+          'url': url.toString(),
+          'error_type': errorType,
+          'duration_ms': stopwatch.elapsedMilliseconds,
+          if (statusCode != null) 'status_code': statusCode,
+          if (error.message != null) 'message': error.message,
+        },
+      );
+      throw mapped;
     }
   }
 }

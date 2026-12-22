@@ -44,6 +44,7 @@ Widget _host({
   required ConfigStore store,
   required VoidCallback onClose,
   required Future<void> Function() onRestart,
+  Future<void> Function()? onOpenLog,
 }) {
   return MaterialApp(
     home: ConfigPage(
@@ -51,6 +52,7 @@ Widget _host({
       initialConfig: _config(),
       onClose: onClose,
       onRestart: onRestart,
+      onOpenLog: onOpenLog,
     ),
   );
 }
@@ -70,6 +72,8 @@ void main() {
     expect(find.byKey(const Key('config-pass_ratio')), findsNothing);
     expect(find.byKey(const Key('config-title_bar_visible')), findsOneWidget);
     expect(find.byKey(const Key('config-face_overlay_enabled')), findsOneWidget);
+    expect(find.byKey(const Key('config-open-log')), findsOneWidget);
+    expect(find.text('Buka File Log'), findsOneWidget);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('config-password')))
@@ -130,6 +134,44 @@ void main() {
 
     expect(find.byKey(const Key('config-error')), findsOneWidget);
     expect(find.textContaining('gagal validasi'), findsOneWidget);
+  });
+
+  testWidgets('tombol buka file log memanggil callback', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        onOpenLog: () async => opened++,
+      ),
+    );
+
+    final button = find.byKey(const Key('config-open-log'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(opened, 1);
+  });
+
+  testWidgets('error membuka file log ditampilkan', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        onOpenLog: () async => throw StateError('tidak ada aplikasi'),
+      ),
+    );
+
+    final button = find.byKey(const Key('config-open-log'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('config-error')), findsOneWidget);
+    expect(find.textContaining('Gagal membuka file log'), findsOneWidget);
   });
 
   testWidgets('tombol kembali memanggil onClose', (tester) async {

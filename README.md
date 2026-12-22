@@ -85,6 +85,7 @@ dan [`docs/installer.md`](docs/installer.md).
 |---|---|
 | Arsitektur & alur state | [`docs/architecture.md`](docs/architecture.md) |
 | Konfigurasi & halaman config | [`docs/config.md`](docs/config.md) |
+| Log aplikasi & retensi | [`docs/logging.md`](docs/logging.md) |
 | Carousel & sinkronisasi media | [`docs/carousel.md`](docs/carousel.md) |
 | Gate visibilitas wajah | [`docs/face-gate.md`](docs/face-gate.md) |
 | Live face overlay | [`docs/live-face-overlay.md`](docs/live-face-overlay.md) |

@@ -15,6 +15,7 @@ import 'core/config/config_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  installFileLogging();
   MediaKit.ensureInitialized();
   await windowManager.ensureInitialized();
 

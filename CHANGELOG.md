@@ -3,6 +3,21 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.8.0] - 2026-12-22
+
+### Added
+
+- Log file harian persisten `kiosk-YYYY-MM-DD.log` di
+  `%LOCALAPPDATA%\AREA31 Kiosk\logs\` (Windows) atau
+  `~/.local/share/AREA31 Kiosk/logs/` (Linux), dengan retensi otomatis 7 hari
+  saat startup dan pergantian tanggal.
+- Pencatatan error runtime tak tertangkap dan kegagalan transport CRM
+  (URL, tipe error, durasi, status code) ke file log, dengan redaksi data
+  sensitif, pemotongan baris panjang, dan sifat fail-safe.
+- Tombol **Buka File Log** di halaman konfigurasi untuk membuka file log
+  harian terbaru (atau folder log bila belum ada file) dengan aplikasi default
+  OS.
+
 ## [2.7.0] - 2026-12-16
 
 ### Added
