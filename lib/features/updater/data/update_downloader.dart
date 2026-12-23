@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -40,6 +41,11 @@ class UpdateDownloader {
       target.path,
       deleteOnError: true,
       onReceiveProgress: onProgress,
+      options: Options(
+        connectTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(minutes: 5),
+      ),
     );
     return target;
   }
@@ -54,7 +60,11 @@ class UpdateDownloader {
     try {
       final response = await _dio.get<String>(
         checksumUrl.toString(),
-        options: Options(responseType: ResponseType.plain),
+        options: Options(
+          responseType: ResponseType.plain,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
       );
       text = response.data ?? '';
     } catch (_) {
@@ -66,6 +76,9 @@ class UpdateDownloader {
     }
     return verifyFile(file, expected);
   }
+
+  /// Menutup koneksi HTTP milik downloader.
+  void close() => _dio.close(force: true);
 
   /// Ambil token hash pertama dari teks checksum (`<hash>  <nama>` atau hash
   /// polos). Null bila tidak ada token heks yang valid.

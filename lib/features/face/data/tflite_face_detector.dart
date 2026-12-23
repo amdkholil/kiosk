@@ -77,8 +77,20 @@ class TfliteFaceDetector implements FaceLandmarkDetector {
     );
   }
 
-  Future<void> _ensureLoaded() {
-    return _loading ??= runner.load();
+  Future<void> _ensureLoaded() async {
+    final existing = _loading;
+    if (existing != null) {
+      return existing;
+    }
+    final loading = _loading = runner.load();
+    try {
+      await loading;
+    } catch (_) {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+      rethrow;
+    }
   }
 
   Float32List _preprocess(GrayImage image, _LetterboxLayout layout) {

@@ -34,6 +34,7 @@ class KioskApp extends StatelessWidget {
     this.onCloseConfig,
     this.onRestart,
     this.onCameraRetry,
+    this.onCameraPreviewChanged,
     this.updater,
     required this.themeController,
   });
@@ -51,6 +52,7 @@ class KioskApp extends StatelessWidget {
   final Future<void> Function()? onCloseConfig;
   final Future<void> Function()? onRestart;
   final Future<void> Function()? onCameraRetry;
+  final ValueChanged<bool>? onCameraPreviewChanged;
   final UpdaterService? updater;
   final KioskThemeController themeController;
 
@@ -88,6 +90,7 @@ class KioskApp extends StatelessWidget {
                   onCloseConfig: onCloseConfig,
                   onRestart: onRestart,
                   onCameraRetry: onCameraRetry,
+                  onCameraPreviewChanged: onCameraPreviewChanged,
                   updater: updater,
                   themeController: themeController,
                 ),

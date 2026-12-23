@@ -44,6 +44,7 @@ class KioskShell extends StatelessWidget {
     this.onCloseConfig,
     this.onRestart,
     this.onCameraRetry,
+    this.onCameraPreviewChanged,
     this.updater,
     this.themeController,
   });
@@ -60,6 +61,7 @@ class KioskShell extends StatelessWidget {
   final Future<void> Function()? onCloseConfig;
   final Future<void> Function()? onRestart;
   final Future<void> Function()? onCameraRetry;
+  final ValueChanged<bool>? onCameraPreviewChanged;
   final UpdaterService? updater;
   final KioskThemeController? themeController;
 
@@ -81,7 +83,7 @@ class KioskShell extends StatelessWidget {
           selector: (state) => state,
           builder: (context, state) {
             final cameraPreview = camera.buildPreview();
-            final cameraReady = camera.isReady;
+            final cameraReady = camera.isReady && camera.isPreviewing;
             return _buildContent(context, state, cameraPreview, cameraReady);
           },
         );
@@ -159,15 +161,22 @@ class KioskShell extends StatelessWidget {
     }
     onOpenConfig?.call();
     final navigator = Navigator.of(context);
+    final themeMode = KioskTheme.modeOf(context);
     navigator
         .push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => ConfigPage(
-              store: store,
-              initialConfig: cubit.config,
-              onClose: () => navigator.pop(),
-              onRestart: onRestart ?? () async {},
-              updater: updater,
+            builder: (_) => KioskTheme(
+              mode: themeMode,
+              child: ConfigPage(
+                store: store,
+                initialConfig: cubit.config,
+                onClose: () => navigator.pop(),
+                onRestart: onRestart ?? () async {},
+                updater: updater,
+                cameraService: cameraService,
+                onCameraRetry: onCameraRetry,
+                onCameraPreviewChanged: onCameraPreviewChanged,
+              ),
             ),
           ),
         )
@@ -198,19 +207,16 @@ class KioskShell extends StatelessWidget {
     final isCheckout =
         state.phase == KioskPhase.checkoutReady ||
         state.lastAction == KioskAction.checkout;
-    final showAction =
-        state.phase == KioskPhase.checkinReady ||
-        state.phase == KioskPhase.checkoutReady;
+    final showCheckin = state.phase == KioskPhase.checkinReady;
+    final showCheckout = state.phase == KioskPhase.checkoutReady;
+    final showAction = showCheckin || showCheckout;
+    final actionEnabled = !showCheckin || cameraService == null || cameraReady;
     final showLiveFace =
         state.phase == KioskPhase.checkinReady ||
         state.phase == KioskPhase.capturing ||
         state.phase == KioskPhase.validating;
     final monitor = showLiveFace ? faceMonitor : null;
-    if (state.phase == KioskPhase.capturing) {
-      monitor?.pause();
-    } else if (monitor != null) {
-      monitor.start();
-    }
+
     final verify = VerifyScreen(
       embedded: true,
       visitor: visitor,
@@ -221,9 +227,11 @@ class KioskShell extends StatelessWidget {
       cameraError: cameraService?.errorMessage,
       onCameraRetry: onCameraRetry,
       faceMonitor: monitor,
+      faceMonitorPaused: state.phase == KioskPhase.capturing,
       showLandmarkLabels: cubit.config.faceLandmarkLabels,
       showFaceBox: cubit.config.faceOverlayEnabled,
       hideAction: !showAction,
+      actionEnabled: actionEnabled,
       onCancel: cubit.reset,
       overlay: state.phase == KioskPhase.validating
           ? ValidationOverlay(

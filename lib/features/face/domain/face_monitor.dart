@@ -62,23 +62,24 @@ class FaceMonitor extends ChangeNotifier {
   bool _running = false;
   bool _processing = false;
   bool _disposed = false;
+  int _generation = 0;
   LiveFaceState _state = const LiveFaceState();
 
   LiveFaceState get state => _state;
-
-  bool get previewMirrored => camera.previewMirrored;
 
   void start() {
     if (_running || _disposed) {
       return;
     }
     _running = true;
+    _generation++;
     _timer = Timer.periodic(interval, (_) => _tick());
     unawaited(_tick());
   }
 
   void stop() {
     _running = false;
+    _generation++;
     _timer?.cancel();
     _timer = null;
     _setState(const LiveFaceState());
@@ -86,7 +87,11 @@ class FaceMonitor extends ChangeNotifier {
 
   /// Jeda loop tanpa mereset hasil terakhir (dipakai saat capture berjalan).
   void pause() {
+    if (!_running) {
+      return;
+    }
     _running = false;
+    _generation++;
     _timer?.cancel();
     _timer = null;
   }
@@ -95,9 +100,12 @@ class FaceMonitor extends ChangeNotifier {
     if (!_running || _processing || _disposed) {
       return;
     }
+    final generation = _generation;
     final frame = camera.latestFrame();
     if (frame == null) {
-      _setState(const LiveFaceState());
+      if (_running && generation == _generation) {
+        _setState(const LiveFaceState());
+      }
       return;
     }
 
@@ -105,6 +113,9 @@ class FaceMonitor extends ChangeNotifier {
     try {
       final gray = _converter.toGray(frame);
       final observation = await detector.detect(gray);
+      if (!_running || _disposed || generation != _generation) {
+        return;
+      }
       final box = observation.box;
       if (box == null || !observation.faceDetected) {
         _setState(const LiveFaceState());
@@ -122,7 +133,9 @@ class FaceMonitor extends ChangeNotifier {
         ),
       );
     } catch (_) {
-      _setState(const LiveFaceState());
+      if (_running && !_disposed && generation == _generation) {
+        _setState(const LiveFaceState());
+      }
     } finally {
       _processing = false;
     }

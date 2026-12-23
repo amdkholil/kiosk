@@ -11,8 +11,9 @@ abstract class KioskPlayer {
 
   Future<void> stop();
 
-  /// Selesai bila media yang sedang diputar mencapai akhir.
-  Future<void> waitUntilCompleted();
+  /// Selesai bila media yang sedang diputar mencapai akhir atau [cancel]
+  /// selesai (dibatalkan oleh pemanggil).
+  Future<void> waitUntilCompleted({Future<void>? cancel});
 
   Future<void> dispose();
 }

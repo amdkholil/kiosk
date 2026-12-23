@@ -238,8 +238,8 @@ void main() {
     await tester.pump();
 
     final cards = find.byType(KioskCard);
-    expect(cards, findsNWidgets(3));
-    for (var i = 0; i < 2; i++) {
+    expect(cards, findsNWidgets(4));
+    for (var i = 0; i < 3; i++) {
       final gap =
           tester.getTopLeft(cards.at(i + 1)).dy -
           tester.getBottomLeft(cards.at(i)).dy;

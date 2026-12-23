@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/config/app_config.dart';
 import '../../../core/config/welcome_media_item.dart';
+import '../../../core/network/kiosk_http_client.dart';
 import 'carousel_api.dart';
 
 abstract interface class CarouselMediaDownloader {
@@ -21,16 +22,17 @@ class CarouselDownloader implements CarouselMediaDownloader {
     Dio? dio,
   }) : _dio =
            dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: config.requestTimeout,
-               receiveTimeout: const Duration(minutes: 5),
-             ),
+           createKioskDio(
+             connectTimeout: config.requestTimeout,
+             skipTlsVerify: config.tlsSkipVerify,
            );
 
   final AppConfig config;
   final Directory mediaDirectory;
   final Dio _dio;
+
+  /// Menutup koneksi HTTP pemilik downloader.
+  void close() => _dio.close(force: true);
 
   String? get _basicAuth {
     final username = config.username;

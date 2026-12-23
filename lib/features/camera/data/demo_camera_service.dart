@@ -16,7 +16,13 @@ class DemoCameraService implements CameraService {
   bool get isReady => true;
 
   @override
-  bool get previewMirrored => false;
+  bool get isPreviewing => true;
+
+  @override
+  Future<void> activatePreview() async {}
+
+  @override
+  Future<void> deactivatePreview() async {}
 
   @override
   String? get errorMessage => null;
@@ -33,23 +39,25 @@ class DemoCameraService implements CameraService {
   CameraLiveFrame? latestFrame() => null;
 
   @override
-  Widget buildPreview({BoxFit fit = BoxFit.cover}) {
+  Widget buildPreview() {
     return const _DemoCameraPreview();
   }
 
   @override
-  Future<CameraCapture> capture() async {
+  Future<CameraCapture> capture({bool includeGray = true}) async {
     final image = _buildImage();
     return CameraCapture(
       photo: CapturedPhoto(
         bytes: img.encodeJpg(image, quality: 85),
         mimeType: 'image/jpeg',
       ),
-      gray: GrayImage.filled(
-        width: image.width,
-        height: image.height,
-        value: 128,
-      ),
+      gray: includeGray
+          ? GrayImage.filled(
+              width: image.width,
+              height: image.height,
+              value: 128,
+            )
+          : null,
       capturedAt: DateTime.now(),
     );
   }

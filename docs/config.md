@@ -46,6 +46,7 @@ dengan nilai lama lalu menimpa file ini setelah dikonfirmasi.
 | `idle_timeout_ms` | tidak | `7000` | Waktu kembali ke layar idle |
 | `camera_index` | tidak | `0` | Indeks kamera; Windows memakai urutan `availableCameras()`, Linux memakai urutan perangkat UVC |
 | `camera_width` / `camera_height` | tidak | `640` / `480` | Windows: preset resolusi; Linux: target pemilihan mode kamera |
+| `camera_mirror` | tidak | `false` | Mirror horizontal untuk preview kamera + overlay wajah; foto capture ke CRM tetap orientasi asli |
 | `fullscreen` | tidak | `true` | Mode fullscreen |
 | `title_bar_visible` | tidak | `false` | Tampilkan title bar OS saat tidak fullscreen |
 | `welcome_video_path` | tidak | `assets/video/intro.mp4` | Fallback satu video bila `welcome_media` tidak ada/kosong (deprecated) |
@@ -76,6 +77,15 @@ koneksi dan Basic Auth memakai nilai form yang sedang diisi (`crm_base_url`,
 login gagal (401/403), HTTP error lain, atau gagal terhubung/timeout. Tes ini
 tidak menyimpan config; tekan **Simpan Config** lalu **Restart Now** untuk
 menerapkan.
+
+## Preview kamera
+
+Kartu **Kamera** di halaman konfigurasi memuat `camera_index`,
+`camera_width`, `camera_height`, switch `camera_mirror`, dan tombol **Preview
+Kamera**. Tombol membuka modal berisi preview kamera aktif; stream preview
+hanya dinyalakan saat modal terbuka dan saat layar check-in membutuhkan kamera
+(device USB tetap terbuka agar aktivasi cepat). Perubahan setting kamera
+berlaku setelah **Simpan Config + Restart**.
 
 ## Scanner serial
 

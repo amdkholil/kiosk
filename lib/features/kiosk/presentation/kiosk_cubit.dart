@@ -47,7 +47,6 @@ class KioskCubit extends Cubit<KioskState> {
 
   KioskPhase get phase => state.phase;
   bool get isBusy => state.isBusy;
-  bool get isShadowMode => config.shadowMode;
   VisitorDetail? get visitor => state.visitor;
   FaceVisibilityResult? get gateResult => state.gateResult;
   String? get errorMessage => state.errorMessage;
@@ -64,6 +63,7 @@ class KioskCubit extends Cubit<KioskState> {
     _cancelAutoReturn();
     _cancelVerifyTimer();
     _sessionId++;
+    final session = _sessionId;
     if (!_machine.canHandle(KioskEvent.qrScanned)) {
       _machine.reset();
     }
@@ -88,7 +88,7 @@ class KioskCubit extends Cubit<KioskState> {
         normalized,
         cancelToken: token,
       );
-      if (token.isCancelled) {
+      if (token.isCancelled || session != _sessionId) {
         return;
       }
       if (detail.canCheckin) {
@@ -103,6 +103,9 @@ class KioskCubit extends Cubit<KioskState> {
       }
       _emit(state.copyWith(phase: _machine.phase, visitor: detail));
     } on CrmException catch (error) {
+      if (token.isCancelled || session != _sessionId) {
+        return;
+      }
       if (error.kind == CrmErrorKind.cancelled) {
         return;
       }
@@ -118,6 +121,9 @@ class KioskCubit extends Cubit<KioskState> {
         state.copyWith(phase: _machine.phase, errorMessage: _messageFor(error)),
       );
     } catch (error) {
+      if (token.isCancelled || session != _sessionId) {
+        return;
+      }
       _machine.handle(KioskEvent.verifyFailed);
       _scheduleAutoReturn();
       _emit(

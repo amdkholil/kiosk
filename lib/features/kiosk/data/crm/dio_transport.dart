@@ -27,6 +27,9 @@ class DioTransport implements HttpTransport {
 
   KioskFileLogger get _logger => _fileLogger ?? KioskFileLogger.shared;
 
+  /// Menutup koneksi HTTP milik transport ini.
+  void close() => _dio.close(force: true);
+
   @override
   Future<HttpResponseData> get(
     Uri url, {

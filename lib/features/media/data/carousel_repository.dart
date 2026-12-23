@@ -113,6 +113,11 @@ class CarouselRepository {
   }
 
   Future<void> close() async {
+    final downloader = _downloader;
+    _downloader = null;
+    if (downloader is CarouselDownloader) {
+      downloader.close();
+    }
     await _database.close();
     _opened = false;
   }

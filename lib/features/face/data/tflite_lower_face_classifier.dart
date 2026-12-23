@@ -16,6 +16,7 @@ class TfliteLowerFaceClassifier implements LowerFaceClassifier {
   final String modelAsset;
   final double confidenceThreshold;
   tfl.Interpreter? _interpreter;
+  Future<void>? _loading;
   int _inputSize = 224;
   bool _inputIsUint8 = false;
   bool _disposed = false;
@@ -27,7 +28,23 @@ class TfliteLowerFaceClassifier implements LowerFaceClassifier {
     if (_interpreter != null) {
       return;
     }
+    final loading = _loading ??= _loadInterpreter();
+    try {
+      await loading;
+    } catch (_) {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _loadInterpreter() async {
     final interpreter = await tfl.Interpreter.fromAsset(modelAsset);
+    if (_disposed) {
+      interpreter.close();
+      throw StateError('Mask classifier sudah di-dispose');
+    }
     final input = interpreter.getInputTensor(0);
     final shape = input.shape;
     if (shape.length >= 3) {

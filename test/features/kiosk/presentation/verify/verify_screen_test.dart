@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rebuild_flutter/core/ui/widgets/kiosk_button.dart';
 import 'package:rebuild_flutter/features/camera/domain/camera_frame.dart';
 import 'package:rebuild_flutter/features/camera/domain/camera_service.dart';
 import 'package:rebuild_flutter/features/face/domain/face_landmark_detector.dart';
@@ -21,7 +22,13 @@ class _FakeCamera implements CameraService {
   bool get isReady => true;
 
   @override
-  bool get previewMirrored => false;
+  bool get isPreviewing => true;
+
+  @override
+  Future<void> activatePreview() async {}
+
+  @override
+  Future<void> deactivatePreview() async {}
 
   @override
   String? get errorMessage => null;
@@ -41,10 +48,10 @@ class _FakeCamera implements CameraService {
   );
 
   @override
-  Widget buildPreview({BoxFit fit = BoxFit.cover}) => const SizedBox();
+  Widget buildPreview() => const SizedBox();
 
   @override
-  Future<CameraCapture> capture() async => CameraCapture(
+  Future<CameraCapture> capture({bool includeGray = true}) async => CameraCapture(
     photo: CapturedPhoto(bytes: Uint8List(0), mimeType: 'image/jpeg'),
     gray: GrayImage.filled(width: 2, height: 2, value: 128),
     capturedAt: DateTime.utc(2026, 1, 1),
@@ -100,6 +107,7 @@ Widget _host({
   Widget? preview,
   VoidCallback? onCancel,
   bool hideAction = false,
+  bool actionEnabled = true,
   FaceMonitor? faceMonitor,
   bool showLandmarkLabels = false,
   bool showFaceBox = true,
@@ -113,6 +121,7 @@ Widget _host({
       cameraPreview: preview,
       onCancel: onCancel,
       hideAction: hideAction,
+      actionEnabled: actionEnabled,
       faceMonitor: faceMonitor,
       showLandmarkLabels: showLandmarkLabels,
       showFaceBox: showFaceBox,
@@ -204,6 +213,21 @@ void main() {
 
     expect(find.byKey(const Key('cancel-action')), findsNothing);
     expect(find.byKey(const Key('primary-action')), findsNothing);
+  });
+
+  testWidgets('aksi utama nonaktif tapi Cancel tetap tampil saat kamera belum siap', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _host(onCancel: () {}, actionEnabled: false),
+    );
+
+    final action = tester.widget<KioskButton>(
+      find.byKey(const Key('primary-action')),
+    );
+    expect(action.onPressed, isNull);
+    expect(find.byKey(const Key('cancel-action')), findsOneWidget);
   });
 
   testWidgets('badge menampilkan NO FACE saat wajah tidak terdeteksi', (

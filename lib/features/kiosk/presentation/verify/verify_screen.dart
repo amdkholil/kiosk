@@ -25,9 +25,11 @@ class VerifyScreen extends StatelessWidget {
     this.onCameraRetry,
     this.onClose,
     this.hideAction = false,
+    this.actionEnabled = true,
     this.onCancel,
     this.overlay,
     this.faceMonitor,
+    this.faceMonitorPaused = false,
     this.showLandmarkLabels = false,
     this.showFaceBox = true,
     this.embedded = false,
@@ -42,9 +44,15 @@ class VerifyScreen extends StatelessWidget {
   final Future<void> Function()? onCameraRetry;
   final VoidCallback? onClose;
   final bool hideAction;
+
+  /// Menonaktifkan aksi utama tanpa menyembunyikannya (mis. kamera belum siap).
+  final bool actionEnabled;
   final VoidCallback? onCancel;
   final Widget? overlay;
   final FaceMonitor? faceMonitor;
+
+  /// Jeda loop live saat capture berjalan (state dipertahankan).
+  final bool faceMonitorPaused;
 
   /// Menggambar titik + label landmark (mata, hidung, mulut) di overlay.
   final bool showLandmarkLabels;
@@ -117,6 +125,7 @@ class VerifyScreen extends StatelessWidget {
               errorMessage: cameraError,
               onRetry: onCameraRetry,
               faceMonitor: faceMonitor,
+              faceMonitorPaused: faceMonitorPaused,
               showLandmarks: showLandmarkLabels,
               showFaceBox: showFaceBox,
             ),
@@ -137,7 +146,7 @@ class VerifyScreen extends StatelessWidget {
             child: KioskButton(
               key: const Key('primary-action'),
               label: actionLabel,
-              onPressed: onAction,
+              onPressed: actionEnabled ? onAction : null,
               height: 88,
               labelSize: 22,
               variant: _isCheckout
@@ -211,6 +220,7 @@ class _CameraPanel extends StatelessWidget {
     this.errorMessage,
     this.onRetry,
     this.faceMonitor,
+    this.faceMonitorPaused = false,
     this.showLandmarks = false,
     this.showFaceBox = true,
   });
@@ -220,6 +230,7 @@ class _CameraPanel extends StatelessWidget {
   final String? errorMessage;
   final Future<void> Function()? onRetry;
   final FaceMonitor? faceMonitor;
+  final bool faceMonitorPaused;
   final bool showLandmarks;
   final bool showFaceBox;
 
@@ -374,7 +385,10 @@ class _CameraPanel extends StatelessWidget {
           Positioned(
             right: 20,
             top: 20,
-            child: _LiveFaceBadge(monitor: faceMonitor),
+            child: _LiveFaceBadge(
+              monitor: faceMonitor,
+              paused: faceMonitorPaused,
+            ),
           ),
           Positioned(
             left: 164,
@@ -415,9 +429,10 @@ class _CameraPanel extends StatelessWidget {
 }
 
 class _LiveFaceBadge extends StatefulWidget {
-  const _LiveFaceBadge({this.monitor});
+  const _LiveFaceBadge({this.monitor, this.paused = false});
 
   final FaceMonitor? monitor;
+  final bool paused;
 
   @override
   State<_LiveFaceBadge> createState() => _LiveFaceBadgeState();
@@ -427,7 +442,9 @@ class _LiveFaceBadgeState extends State<_LiveFaceBadge> {
   @override
   void initState() {
     super.initState();
-    widget.monitor?.start();
+    if (!widget.paused) {
+      widget.monitor?.start();
+    }
   }
 
   @override
@@ -435,7 +452,17 @@ class _LiveFaceBadgeState extends State<_LiveFaceBadge> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.monitor != widget.monitor) {
       oldWidget.monitor?.stop();
-      widget.monitor?.start();
+      if (!widget.paused) {
+        widget.monitor?.start();
+      }
+      return;
+    }
+    if (widget.monitor != null && oldWidget.paused != widget.paused) {
+      if (widget.paused) {
+        widget.monitor!.pause();
+      } else {
+        widget.monitor!.start();
+      }
     }
   }
 
@@ -637,7 +664,26 @@ class _FaceBoxPainter extends CustomPainter {
         oldDelegate.box.right != box.right ||
         oldDelegate.box.bottom != box.bottom ||
         oldDelegate.color != color ||
-        oldDelegate.landmarks.length != landmarks.length;
+        !_sameLandmarks(oldDelegate.landmarks, landmarks);
+  }
+
+  static bool _sameLandmarks(
+    List<_LandmarkDot> previous,
+    List<_LandmarkDot> next,
+  ) {
+    if (previous.length != next.length) {
+      return false;
+    }
+    for (var index = 0; index < previous.length; index++) {
+      final a = previous[index];
+      final b = next[index];
+      if (a.label != b.label ||
+          a.point.x != b.point.x ||
+          a.point.y != b.point.y) {
+        return false;
+      }
+    }
+    return true;
   }
 }
 

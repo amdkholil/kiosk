@@ -39,6 +39,6 @@ class CameraCapture {
   });
 
   final CapturedPhoto photo;
-  final GrayImage gray;
+  final GrayImage? gray;
   final DateTime capturedAt;
 }

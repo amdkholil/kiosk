@@ -22,10 +22,15 @@ class ShadowRecord {
 }
 
 class ShadowModeRecorder {
-  ShadowModeRecorder({required this.logger, this.enabled = true});
+  ShadowModeRecorder({
+    required this.logger,
+    this.enabled = true,
+    this.maxRecords = 200,
+  });
 
   final RedactingLogger logger;
   final bool enabled;
+  final int maxRecords;
   final List<ShadowRecord> records = <ShadowRecord>[];
 
   void record({
@@ -49,6 +54,9 @@ class ShadowModeRecorder {
         feedback: result.feedback,
       ),
     );
+    if (records.length > maxRecords) {
+      records.removeRange(0, records.length - maxRecords);
+    }
     logger.info(
       'face_gate_shadow',
       data: <String, Object?>{

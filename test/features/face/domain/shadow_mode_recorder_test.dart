@@ -66,4 +66,23 @@ void main() {
     expect(recorder.records.single.overridden, isTrue);
     expect(logger.lines.single, contains('"overridden":true'));
   });
+
+  test('membatasi jumlah record dan baris log di memori', () {
+    final logger = RedactingLogger(maxLines: 2);
+    final recorder = ShadowModeRecorder(logger: logger, maxRecords: 2);
+
+    for (var i = 0; i < 5; i++) {
+      recorder.record(
+        nomorVisit: 'V-$i',
+        result: warnResult,
+        at: DateTime.utc(2026, 1, 1),
+        wouldBlock: false,
+      );
+    }
+
+    expect(recorder.records, hasLength(2));
+    expect(recorder.records.first.nomorVisit, 'V-3');
+    expect(recorder.records.last.nomorVisit, 'V-4');
+    expect(logger.lines, hasLength(2));
+  });
 }

@@ -21,7 +21,13 @@ class _FakeCamera implements CameraService {
   bool get isReady => true;
 
   @override
-  bool get previewMirrored => false;
+  bool get isPreviewing => true;
+
+  @override
+  Future<void> activatePreview() async {}
+
+  @override
+  Future<void> deactivatePreview() async {}
 
   @override
   String? get errorMessage => null;
@@ -41,10 +47,10 @@ class _FakeCamera implements CameraService {
   );
 
   @override
-  Widget buildPreview({BoxFit fit = BoxFit.cover}) => const SizedBox();
+  Widget buildPreview() => const SizedBox();
 
   @override
-  Future<CameraCapture> capture() async => CameraCapture(
+  Future<CameraCapture> capture({bool includeGray = true}) async => CameraCapture(
     photo: CapturedPhoto(bytes: Uint8List(0), mimeType: 'image/jpeg'),
     gray: GrayImage.filled(width: 2, height: 2, value: 128),
     capturedAt: DateTime.utc(2026, 1, 1),

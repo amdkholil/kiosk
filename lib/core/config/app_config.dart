@@ -67,6 +67,7 @@ class AppConfig {
     required this.cameraIndex,
     required this.cameraWidth,
     required this.cameraHeight,
+    required this.cameraMirror,
     required this.fullscreen,
     required this.titleBarVisible,
     required this.welcomeVideoPath,
@@ -101,6 +102,10 @@ class AppConfig {
   final int cameraIndex;
   final int cameraWidth;
   final int cameraHeight;
+
+  /// Mirror horizontal untuk preview kamera + overlay wajah; foto capture
+  /// ke CRM tetap orientasi asli.
+  final bool cameraMirror;
   final bool fullscreen;
   final bool titleBarVisible;
   final String welcomeVideoPath;
@@ -179,6 +184,7 @@ class AppConfig {
       cameraIndex: _readInt(json, 'camera_index', 0),
       cameraWidth: _readInt(json, 'camera_width', 640),
       cameraHeight: _readInt(json, 'camera_height', 480),
+      cameraMirror: _readBool(json, 'camera_mirror', false),
       fullscreen: _readBool(json, 'fullscreen', true),
       titleBarVisible: _readBool(json, 'title_bar_visible', false),
       welcomeVideoPath: welcomeVideoPath,

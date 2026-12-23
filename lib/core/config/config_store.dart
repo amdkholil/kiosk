@@ -41,8 +41,16 @@ class JsonConfigStore implements ConfigStore {
   @override
   AppConfig load() => AppConfig.fromJson(loadMap());
 
+  Future<void> _saveTail = Future<void>.value();
+
   @override
-  Future<void> save(Map<String, dynamic> patch) async {
+  Future<void> save(Map<String, dynamic> patch) {
+    final next = _saveTail.then((_) => _saveNow(patch));
+    _saveTail = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  Future<void> _saveNow(Map<String, dynamic> patch) async {
     final base = loadMap();
     final merged = <String, dynamic>{...base, ...patch};
     final thresholds = <String, dynamic>{
@@ -57,23 +65,34 @@ class JsonConfigStore implements ConfigStore {
     AppConfig.fromJson(merged);
 
     final target = File(writePath);
+    final backup = File('$writePath.bak');
     await target.parent.create(recursive: true);
     if (await target.exists()) {
-      await target.copy('$writePath.bak');
+      await target.copy(backup.path);
     }
 
-    final temp = File('$writePath.tmp');
-    if (await temp.exists()) {
-      await temp.delete();
-    }
-    await temp.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(merged),
-    );
+    final temp = File('$writePath.${DateTime.now().microsecondsSinceEpoch}.tmp');
     try {
-      if (await target.exists()) {
-        await target.delete();
+      await temp.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(merged),
+      );
+      try {
+        await temp.rename(writePath);
+      } catch (_) {
+        // Windows menolak rename menimpa file yang sudah ada; hapus lalu
+        // rename, dan pulihkan backup bila rename kedua tetap gagal.
+        if (await target.exists()) {
+          await target.delete();
+        }
+        try {
+          await temp.rename(writePath);
+        } catch (_) {
+          if (!await target.exists() && await backup.exists()) {
+            await backup.copy(writePath);
+          }
+          rethrow;
+        }
       }
-      await temp.rename(writePath);
     } catch (error) {
       if (await temp.exists()) {
         await temp.delete();

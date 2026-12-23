@@ -168,6 +168,10 @@ class CrmConnectionTester {
         },
       );
       return ConnectionTestResult.failure('Gagal terhubung: $error');
+    } finally {
+      if (_transport == null && transport is DioTransport) {
+        transport.close();
+      }
     }
   }
 }

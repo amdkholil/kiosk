@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -19,7 +20,13 @@ class FakeCamera implements CameraService {
   bool get isReady => true;
 
   @override
-  bool get previewMirrored => false;
+  bool get isPreviewing => true;
+
+  @override
+  Future<void> activatePreview() async {}
+
+  @override
+  Future<void> deactivatePreview() async {}
 
   @override
   String? get errorMessage => null;
@@ -56,14 +63,21 @@ class FakeCamera implements CameraService {
   );
 
   @override
-  Widget buildPreview({BoxFit fit = BoxFit.cover}) => const SizedBox();
+  Widget buildPreview() => const SizedBox();
 
   @override
-  Future<CameraCapture> capture() async => CameraCapture(
+  Future<CameraCapture> capture({bool includeGray = true}) async => CameraCapture(
     photo: CapturedPhoto(bytes: Uint8List(0), mimeType: 'image/jpeg'),
     gray: GrayImage.filled(width: 2, height: 2, value: 128),
     capturedAt: DateTime.utc(2026, 1, 1),
   );
+}
+
+class _DeferredDetector implements FaceLandmarkDetector {
+  final Completer<FaceObservation> completer = Completer<FaceObservation>();
+
+  @override
+  Future<FaceObservation> detect(GrayImage image) => completer.future;
 }
 
 class FakeDetector implements FaceLandmarkDetector {
@@ -133,6 +147,32 @@ void main() {
     monitor.start();
     await Future<void>.delayed(const Duration(milliseconds: 40));
     monitor.stop();
+
+    expect(monitor.state.status, LiveFaceStatus.noFace);
+    expect(monitor.state.box, isNull);
+  });
+
+  test('hasil deteksi yang selesai setelah stop diabaikan', () async {
+    final detector = _DeferredDetector();
+    final monitor = FaceMonitor(
+      camera: FakeCamera(),
+      detector: detector,
+      interval: const Duration(milliseconds: 10),
+    );
+    addTearDown(monitor.dispose);
+
+    monitor.start();
+    await Future<void>.delayed(Duration.zero);
+    monitor.stop();
+    detector.completer.complete(
+      const FaceObservation(
+        faceDetected: true,
+        detectionConfidence: 0.9,
+        faceSizeRatio: 0.2,
+        box: NormalizedBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(monitor.state.status, LiveFaceStatus.noFace);
     expect(monitor.state.box, isNull);

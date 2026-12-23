@@ -28,11 +28,16 @@ class MediaCubit extends Cubit<MediaState> {
 
   Timer? _timer;
   Timer? _syncTimer;
+  Completer<void>? _completionCancel;
+  Future<void>? _closeFuture;
   bool _started = false;
   bool _syncInFlight = false;
+  bool _closing = false;
   int _playbackToken = 0;
   String? _openedSource;
   MediaKind? _openedKind;
+
+  bool get _stopped => _closing || isClosed;
 
   static const Duration failedDelay = Duration(seconds: 5);
   static const Duration imageDuration = Duration(seconds: 12);
@@ -40,7 +45,7 @@ class MediaCubit extends Cubit<MediaState> {
   Object? get videoSurface => player.videoSurface;
 
   Future<void> start() async {
-    if (isClosed || _started) {
+    if (_stopped || _started) {
       return;
     }
     _started = true;
@@ -49,7 +54,10 @@ class MediaCubit extends Cubit<MediaState> {
     if (repo != null) {
       try {
         final cached = await repo.loadCached();
-        if (!isClosed && cached.isNotEmpty) {
+        if (_stopped) {
+          return;
+        }
+        if (cached.isNotEmpty) {
           _emit(state.copyWith(items: List.unmodifiable(cached), index: 0));
         }
       } catch (_) {
@@ -57,6 +65,9 @@ class MediaCubit extends Cubit<MediaState> {
       }
     }
 
+    if (_stopped) {
+      return;
+    }
     if (state.items.isEmpty) {
       _scheduleNextHour();
       unawaited(_syncNow());
@@ -65,13 +76,16 @@ class MediaCubit extends Cubit<MediaState> {
 
     _emit(state.copyWith(playing: true, failed: false));
     await _openCurrent();
+    if (_stopped) {
+      return;
+    }
     _schedule();
     _scheduleNextHour();
     unawaited(_syncNow());
   }
 
   Future<void> play() async {
-    if (isClosed || state.items.isEmpty || state.playing) {
+    if (_stopped || state.items.isEmpty || state.playing) {
       return;
     }
     if (!_started) {
@@ -90,11 +104,14 @@ class MediaCubit extends Cubit<MediaState> {
     } else {
       await player.play();
     }
+    if (_stopped) {
+      return;
+    }
     _schedule();
   }
 
   Future<void> pause() async {
-    if (isClosed || !state.playing) {
+    if (_stopped || !state.playing) {
       return;
     }
     _cancelTimer();
@@ -103,20 +120,23 @@ class MediaCubit extends Cubit<MediaState> {
   }
 
   Future<void> next() async {
-    if (isClosed || state.items.isEmpty) {
+    if (_stopped || state.items.isEmpty) {
       return;
     }
     _cancelTimer();
     final nextIndex = (state.index + 1) % state.items.length;
     _emit(state.copyWith(index: nextIndex, failed: false));
     await _openCurrent();
+    if (_stopped) {
+      return;
+    }
     if (state.playing) {
       _schedule();
     }
   }
 
   Future<void> previous() async {
-    if (isClosed || state.items.isEmpty) {
+    if (_stopped || state.items.isEmpty) {
       return;
     }
     _cancelTimer();
@@ -124,6 +144,9 @@ class MediaCubit extends Cubit<MediaState> {
         (state.index - 1 + state.items.length) % state.items.length;
     _emit(state.copyWith(index: previousIndex, failed: false));
     await _openCurrent();
+    if (_stopped) {
+      return;
+    }
     if (state.playing) {
       _schedule();
     }
@@ -138,18 +161,24 @@ class MediaCubit extends Cubit<MediaState> {
     try {
       if (item.kind == MediaKind.image) {
         await player.stop();
+        if (_stopped || token != _playbackToken) {
+          return;
+        }
         _openedSource = null;
         _openedKind = null;
       } else {
         await player.open(MediaUris.resolve(item.source));
+        if (_stopped || token != _playbackToken) {
+          return;
+        }
         _openedSource = item.source;
         _openedKind = item.kind;
       }
-      if (!isClosed && state.failed) {
+      if (state.failed) {
         _emit(state.copyWith(failed: false));
       }
     } catch (_) {
-      if (!isClosed && token == _playbackToken) {
+      if (!_stopped && token == _playbackToken) {
         _openedSource = null;
         _openedKind = null;
         _emit(state.copyWith(failed: true));
@@ -158,6 +187,9 @@ class MediaCubit extends Cubit<MediaState> {
   }
 
   void _schedule() {
+    if (_stopped) {
+      return;
+    }
     _cancelTimer();
     final item = state.current;
     if (item == null || !state.playing) {
@@ -166,7 +198,9 @@ class MediaCubit extends Cubit<MediaState> {
     final token = _playbackToken;
     if (state.failed) {
       _timer = Timer(failedDelay, () {
-        unawaited(next());
+        if (!_stopped) {
+          unawaited(next());
+        }
       });
       return;
     }
@@ -175,7 +209,9 @@ class MediaCubit extends Cubit<MediaState> {
       _timer = Timer(
         duration > Duration.zero ? duration : imageDuration,
         () {
-          unawaited(next());
+          if (!_stopped) {
+            unawaited(next());
+          }
         },
       );
       return;
@@ -184,12 +220,21 @@ class MediaCubit extends Cubit<MediaState> {
   }
 
   Future<void> _waitForVideoCompletion(WelcomeMediaItem item, int token) async {
+    final cancel = Completer<void>();
+    _completionCancel = cancel;
     try {
-      await player.waitUntilCompleted();
+      await player.waitUntilCompleted(cancel: cancel.future);
     } catch (_) {
       return;
+    } finally {
+      if (identical(_completionCancel, cancel)) {
+        _completionCancel = null;
+      }
     }
-    if (isClosed || token != _playbackToken || !state.playing) {
+    if (cancel.isCompleted ||
+        _stopped ||
+        token != _playbackToken ||
+        !state.playing) {
       return;
     }
     final currentItem = state.current;
@@ -204,13 +249,13 @@ class MediaCubit extends Cubit<MediaState> {
 
   Future<void> _syncNow() async {
     final repo = repository;
-    if (repo == null || _syncInFlight || isClosed) {
+    if (repo == null || _syncInFlight || _stopped) {
       return;
     }
     _syncInFlight = true;
     try {
       final updated = await repo.sync();
-      if (isClosed || updated.isEmpty) {
+      if (_stopped || updated.isEmpty) {
         return;
       }
       await _applyItems(updated);
@@ -222,6 +267,9 @@ class MediaCubit extends Cubit<MediaState> {
   }
 
   Future<void> _applyItems(List<WelcomeMediaItem> items) async {
+    if (_stopped) {
+      return;
+    }
     if (listEquals(state.items, items)) {
       return;
     }
@@ -244,11 +292,17 @@ class MediaCubit extends Cubit<MediaState> {
     if (!hadItems) {
       _emit(state.copyWith(playing: true));
       await _openCurrent();
+      if (_stopped) {
+        return;
+      }
       _schedule();
       return;
     }
     if (wasPlaying && !keepCurrent) {
       await _openCurrent();
+      if (_stopped) {
+        return;
+      }
       _schedule();
     } else if (wasPlaying && keepCurrent) {
       _playbackToken++;
@@ -258,11 +312,14 @@ class MediaCubit extends Cubit<MediaState> {
 
   void _scheduleNextHour() {
     final repo = repository;
-    if (repo == null) {
+    if (repo == null || _stopped) {
       return;
     }
     _syncTimer?.cancel();
     _syncTimer = Timer(untilNextHour(_now()), () {
+      if (_stopped) {
+        return;
+      }
       unawaited(_syncNow());
       _scheduleNextHour();
     });
@@ -271,23 +328,38 @@ class MediaCubit extends Cubit<MediaState> {
   void _cancelTimer() {
     _timer?.cancel();
     _timer = null;
+    final cancel = _completionCancel;
+    _completionCancel = null;
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
   }
 
   void _emit(MediaState next) {
-    if (isClosed || next == state) {
+    if (_stopped || next == state) {
       return;
     }
     emit(next);
   }
 
   @override
-  Future<void> close() async {
+  Future<void> close() {
+    final existing = _closeFuture;
+    if (existing != null) {
+      return existing;
+    }
+    final future = _closeOnce().then((_) => super.close());
+    _closeFuture = future;
+    return future;
+  }
+
+  Future<void> _closeOnce() async {
+    _closing = true;
     _cancelTimer();
     _syncTimer?.cancel();
     _syncTimer = null;
     await repository?.close();
     await player.dispose();
-    return super.close();
   }
 }
 

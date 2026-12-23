@@ -60,10 +60,11 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
 
   @override
   Future<FaceObservation> detect(GrayImage image) {
-    if (_disposed) {
-      throw StateError('IsolateFaceDetector sudah di-dispose');
-    }
-    return _enqueue(() => _detect(image));
+    _throwIfDisposed();
+    return _enqueue(() {
+      _throwIfDisposed();
+      return _detect(image);
+    });
   }
 
   /// Deteksi + klasifikasi masker dari JPEG bytes untuk jalur capture.
@@ -72,10 +73,11 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
   /// (null bila wajah tak terdeteksi atau masker tak dapat dinilai,
   /// sama seperti jalur lama).
   Future<FaceObservation> detectPhoto(Uint8List jpegBytes) {
-    if (_disposed) {
-      throw StateError('IsolateFaceDetector sudah di-dispose');
-    }
-    return _enqueue(() => _detectPhoto(jpegBytes));
+    _throwIfDisposed();
+    return _enqueue(() {
+      _throwIfDisposed();
+      return _detectPhoto(jpegBytes);
+    });
   }
 
   /// Antrekan FIFO: interpreter worker hanya melayani satu request.
@@ -263,24 +265,40 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
     );
   }
 
-  Future<void> _ensureReady() {
-    return _loading ??= _init();
+  Future<void> _ensureReady() async {
+    try {
+      await (_loading ??= _init());
+    } catch (_) {
+      _loading = null;
+      rethrow;
+    }
+  }
+
+  void _throwIfDisposed() {
+    if (_disposed) {
+      throw StateError('IsolateFaceDetector sudah di-dispose');
+    }
   }
 
   Future<void> _init() async {
+    _throwIfDisposed();
     if (_fallbackDetect != null || _workerPort != null) {
       return;
     }
     try {
       final blazeBytes = await rootBundle.load(modelAsset);
+      _throwIfDisposed();
       final maskBytes = await rootBundle.load(maskModelAsset);
+      _throwIfDisposed();
       final handshake = ReceivePort();
       _handshakePort = handshake;
       final isolate = await Isolate.spawn(_faceWorkerEntry, handshake.sendPort);
       _isolate = isolate;
+      _throwIfDisposed();
       final first = await handshake.first.timeout(
         const Duration(seconds: 15),
       );
+      _throwIfDisposed();
       if (first is! SendPort) {
         throw StateError('Handshake worker gagal');
       }
@@ -302,6 +320,7 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
         final result = await ready.first.timeout(
           const Duration(seconds: 30),
         );
+        _throwIfDisposed();
         if (result is! Map || result['ok'] != true) {
           throw StateError('Init worker ditolak: $result');
         }
@@ -311,12 +330,19 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
       _workerPort = first;
     } catch (_) {
       await _killWorker();
+      if (_disposed) {
+        _throwIfDisposed();
+      }
       _fallbackDetect = TfliteFaceDetector(
+        modelAsset: modelAsset,
         scoreThreshold: scoreThreshold,
         iouThreshold: iouThreshold,
         eyeHeuristic: eyeHeuristic,
       );
-      _fallbackMask = TfliteLowerFaceClassifier();
+      _fallbackMask = TfliteLowerFaceClassifier(
+        modelAsset: maskModelAsset,
+        confidenceThreshold: maskThreshold,
+      );
     }
   }
 
@@ -329,7 +355,11 @@ class IsolateFaceDetector implements FaceLandmarkDetector {
   }
 
   Future<void> dispose() async {
+    if (_disposed) {
+      return;
+    }
     _disposed = true;
+    _loading = null;
     await _killWorker();
     await _fallbackDetect?.dispose();
     _fallbackDetect = null;

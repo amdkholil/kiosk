@@ -158,8 +158,6 @@ class KioskThemeData {
 
   // Alias lama, disejajarkan dengan `KioskColors`.
   Color get yellow => amberBright;
-  Color get cyan => amber;
-  Color get data => textSecondary;
   Color get checkin => amber;
   Color get checkout => amberDeep;
   Color get red => danger;

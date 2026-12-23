@@ -3,6 +3,42 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.9.1] - 2026-12-23
+
+### Added
+
+- Setting `camera_mirror` (default `false`) dan switch **Mirror camera
+  preview** di halaman konfigurasi untuk mencerminkan preview kamera; foto
+  check-in ke CRM tetap memakai orientasi asli.
+- Tombol **Preview Kamera** di kartu **Kamera** yang membuka modal preview
+  on-demand (rasio 4:3) dengan status siap/error, tombol **Coba Lagi**, dan
+  **Tutup**.
+- Setting kamera (`camera_index`, `camera_width`, `camera_height`,
+  `camera_mirror`) dipindahkan ke kartu **Kamera** tersendiri di halaman
+  konfigurasi, dengan catatan perubahan berlaku setelah Simpan + Restart.
+
+### Changed
+
+- Lifecycle kamera memakai Opsi B: device USB tetap terbuka, tetapi stream
+  preview hanya dinyalakan saat layar check-in membutuhkan kamera atau modal
+  **Preview Kamera** dibuka, dan dihentikan saat idle, checkout, selesai, atau
+  halaman konfigurasi tanpa modal.
+- Tombol **Check In** tampil nonaktif sampai preview kamera siap; tombol
+  **Cancel** tetap tersedia.
+- Dokumentasi konfigurasi dan contoh JSON diperbarui untuk `camera_mirror`,
+  `tls_skip_verify`, dan preview kamera.
+
+### Fixed
+
+- Perbaikan audit runtime: penyimpanan config diserialisasi dan atomik dengan
+  pemulihan backup, hasil scan lama diabaikan setelah sesi baru, lifecycle
+  `FaceMonitor` dan guard generasi diperbaiki, serta race buka/tutup media dan
+  dispose kamera diserialisasi.
+- Klien HTTP carousel, updater, dan tes koneksi kini ditutup dengan benar;
+  timeout tambahan ditambahkan pada updater dan unduhan checksum.
+- Retry pemuatan model wajah, guard dispose classifier/isolate, batas ukuran
+  file log harian (10 MB) dan daftar memori, serta pembersihan kode mati.
+
 ## [2.9.0] - 2026-12-22
 
 ### Added

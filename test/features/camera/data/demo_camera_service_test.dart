@@ -13,7 +13,7 @@ void main() {
     expect(capture.photo.bytes, isNotEmpty);
     expect(capture.photo.bytes[0], 0xFF);
     expect(capture.photo.bytes[1], 0xD8);
-    expect(capture.gray.width, 640);
-    expect(capture.gray.height, 480);
+    expect(capture.gray!.width, 640);
+    expect(capture.gray!.height, 480);
   });
 }

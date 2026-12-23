@@ -25,8 +25,7 @@ class UpdaterService {
     bool skipTlsVerify = false,
     Future<AppVersion?> Function()? currentVersionOverride,
     bool? supportedOverride,
-  })  : _dio = dio ?? createKioskDio(skipTlsVerify: skipTlsVerify),
-        _currentVersionOverride = currentVersionOverride,
+  })  : _currentVersionOverride = currentVersionOverride,
         _supportedOverride = supportedOverride,
        _client =
            client ??
@@ -48,7 +47,6 @@ class UpdaterService {
 
   /// `owner/name` GitHub tempat rilis dipublish.
   final String repo;
-  final Dio _dio;
 
   final GithubReleasesClient _client;
   final UpdateDownloader _downloader;
@@ -110,6 +108,10 @@ class UpdaterService {
   }
 
   void close() {
-    _dio.close(force: true);
+    final transport = _client.transport;
+    if (transport is DioTransport) {
+      transport.close();
+    }
+    _downloader.close();
   }
 }

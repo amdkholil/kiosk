@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
@@ -8,6 +10,11 @@ import '../../face/domain/gray_image.dart';
 import '../domain/camera_frame.dart';
 import '../domain/camera_service.dart';
 import 'linux_camera_modes.dart';
+
+/// Transform capture tanpa mirror horizontal; rotasi/vertikal dipertahankan.
+UvcPreviewTransform unmirroredCaptureTransform(UvcPreviewTransform preview) {
+  return preview.copyWith(flipHorizontal: false);
+}
 
 /// Kamera UVC/USB untuk Linux dan Windows.
 ///
@@ -23,11 +30,21 @@ class UvcCameraService implements CameraService {
   final _CameraNotifier _notifier = _CameraNotifier();
 
   bool _ready = false;
+  bool _previewing = false;
   bool _initializing = false;
   bool _disposed = false;
   String? _errorMessage;
   int? _textureId;
   UvcCameraMode? _mode;
+  Future<void> _previewQueue = Future<void>.value();
+  Completer<void>? _initDone;
+  Future<void>? _disposeFuture;
+
+  Future<void> _enqueuePreview(Future<void> Function() action) {
+    final next = _previewQueue.then((_) => action());
+    _previewQueue = next.then((_) {}, onError: (_) {});
+    return next;
+  }
 
   @override
   Listenable get listenable => _notifier;
@@ -36,10 +53,12 @@ class UvcCameraService implements CameraService {
   bool get isReady => _ready;
 
   @override
-  bool get previewMirrored => _camera.previewTransform.flipHorizontal;
+  bool get isPreviewing => _ready && _previewing;
 
   @override
   String? get errorMessage => _errorMessage;
+
+  Future<bool> _abortIfDisposed() async => _disposed;
 
   @override
   Future<void> initialize() async {
@@ -49,9 +68,13 @@ class UvcCameraService implements CameraService {
     _initializing = true;
     _errorMessage = null;
     _notifier.notify();
+    final initDone = _initDone = Completer<void>();
 
     try {
       final devices = await _camera.listUsbDevices();
+      if (await _abortIfDisposed()) {
+        return;
+      }
       debugPrint('UVC devices found: ${devices.length}');
       if (devices.isEmpty) {
         _errorMessage =
@@ -78,8 +101,14 @@ class UvcCameraService implements CameraService {
       }
 
       await _camera.openUsbDevice(device.deviceId);
+      if (await _abortIfDisposed()) {
+        return;
+      }
       final textureId = await _camera.createPreviewTexture();
       _textureId = textureId;
+      if (await _abortIfDisposed()) {
+        return;
+      }
       final modes = _camera.supportedModes();
       if (modes.isEmpty) {
         throw StateError('Kamera tidak melaporkan mode preview');
@@ -95,6 +124,9 @@ class UvcCameraService implements CameraService {
         preference: UvcAutoPreviewPreference.quality,
         maxCandidates: 8,
       );
+      if (await _abortIfDisposed()) {
+        return;
+      }
       if (!result.success || result.mode == null) {
         final reason = result.attempts.isEmpty
             ? 'tidak ada mode kamera'
@@ -108,24 +140,55 @@ class UvcCameraService implements CameraService {
         width: mode.width,
         height: mode.height,
       );
+      if (await _abortIfDisposed()) {
+        return;
+      }
+      // Terapkan setting mirror sebelum kamera dianggap siap, agar preview
+      // native dan latestFrame() (overlay wajah) memakai orientasi sama.
+      _camera.setPreviewTransform(
+        _camera.previewTransform.copyWith(
+          flipHorizontal: config.cameraMirror,
+        ),
+      );
+      // Opsi B: pilih mode memakai preview sementara, lalu hentikan stream.
+      // Device USB tetap terbuka agar aktivasi berikutnya cepat.
+      try {
+        await _camera.stopPreview();
+      } catch (_) {
+        // Tetap lanjut; stream akan dihentikan ulang saat aktivasi berikutnya.
+      }
+      _previewing = false;
+      if (await _abortIfDisposed()) {
+        return;
+      }
       _mode = mode;
       _ready = true;
       _errorMessage = null;
     } on UvcException catch (error) {
       _errorMessage = _describeUvcError(error);
       debugPrint('UVC init failed: $_errorMessage');
-      await _cleanupResources();
+      if (!_disposed) {
+        await _cleanupResources();
+      }
     } on PlatformException catch (error) {
       _errorMessage =
           'Kamera error: ${error.message ?? error.code}. Coba lagi atau restart aplikasi.';
       debugPrint('UVC init failed: $_errorMessage');
-      await _cleanupResources();
+      if (!_disposed) {
+        await _cleanupResources();
+      }
     } catch (error) {
       _errorMessage = 'Kamera error: $error. Coba lagi.';
       debugPrint('UVC init failed: $_errorMessage');
-      await _cleanupResources();
+      if (!_disposed) {
+        await _cleanupResources();
+      }
     } finally {
       _initializing = false;
+      if (identical(_initDone, initDone)) {
+        _initDone = null;
+      }
+      initDone.complete();
       if (!_disposed) {
         _notifier.notify();
       }
@@ -141,19 +204,127 @@ class UvcCameraService implements CameraService {
   }
 
   @override
-  Future<CameraCapture> capture() async {
-    if (!_ready || _textureId == null || !_camera.isPreviewing) {
+  Future<void> activatePreview() {
+    return _enqueuePreview(() async {
+      if (_disposed || !_ready || _previewing) {
+        return;
+      }
+      try {
+        final mode = _mode;
+        if (mode == null) {
+          throw StateError('Mode kamera belum tersedia');
+        }
+        final textureId = _textureId;
+        if (textureId != null) {
+          await _camera.attachPreviewTexture(
+            textureId,
+            width: mode.width,
+            height: mode.height,
+          );
+        }
+        var result = await _camera.startPreview(mode);
+        if (!result.success) {
+          final auto = await _camera.startPreviewAuto(
+            candidates: orderLinuxCameraModes(
+              _camera.supportedModes(),
+              targetWidth: config.cameraWidth,
+              targetHeight: config.cameraHeight,
+            ),
+            preference: UvcAutoPreviewPreference.quality,
+            maxCandidates: 8,
+          );
+          if (!auto.success || auto.mode == null) {
+            throw StateError('Kamera gagal memulai preview');
+          }
+          _mode = auto.mode;
+          if (textureId != null) {
+            await _camera.attachPreviewTexture(
+              textureId,
+              width: auto.mode!.width,
+              height: auto.mode!.height,
+            );
+          }
+        }
+        if (_disposed || !_ready) {
+          try {
+            await _camera.stopPreview();
+          } catch (_) {}
+          _previewing = false;
+          return;
+        }
+        _previewing = true;
+        _errorMessage = null;
+      } on UvcException catch (error) {
+        await _stopAfterPreviewError();
+        _errorMessage = _describeUvcError(error);
+        debugPrint('UVC preview failed: $_errorMessage');
+      } on PlatformException catch (error) {
+        await _stopAfterPreviewError();
+        _errorMessage =
+            'Kamera error: ${error.message ?? error.code}. Coba lagi atau restart aplikasi.';
+        debugPrint('UVC preview failed: $_errorMessage');
+      } catch (error) {
+        await _stopAfterPreviewError();
+        _errorMessage = 'Kamera error: $error. Coba lagi.';
+        debugPrint('UVC preview failed: $_errorMessage');
+      } finally {
+        if (!_disposed) {
+          _notifier.notify();
+        }
+      }
+    });
+  }
+
+  Future<void> _stopAfterPreviewError() async {
+    _previewing = false;
+    try {
+      await _camera.stopPreview();
+    } catch (_) {
+      // Stream mungkin belum sempat menyala.
+    }
+  }
+
+  @override
+  Future<void> deactivatePreview() {
+    return _enqueuePreview(() async {
+      if (_disposed) {
+        return;
+      }
+      if (!_previewing && !_camera.isPreviewing) {
+        return;
+      }
+      try {
+        await _camera.stopPreview();
+      } catch (_) {
+        // Stream mungkin sudah berhenti.
+      }
+      _previewing = false;
+      if (!_disposed) {
+        _notifier.notify();
+      }
+    });
+  }
+
+  @override
+  Future<CameraCapture> capture({bool includeGray = true}) async {
+    if (!_ready ||
+        !_previewing ||
+        _textureId == null ||
+        !_camera.isPreviewing) {
       throw StateError('Camera is not ready');
     }
 
-    final picture = _camera.takePicture(quality: 90);
+    final picture = _camera.takePicture(
+      quality: 90,
+      transform: unmirroredCaptureTransform(_camera.previewTransform),
+    );
     if (picture == null) {
       throw StateError('Failed to capture photo');
     }
 
     return CameraCapture(
       photo: CapturedPhoto(bytes: picture.jpegBytes, mimeType: 'image/jpeg'),
-      gray: _decodeGray(picture.jpegBytes),
+      gray: includeGray ? _decodeGray(picture.jpegBytes) : null,
       capturedAt: DateTime.now(),
     );
   }
@@ -184,7 +355,7 @@ class UvcCameraService implements CameraService {
 
   @override
   CameraLiveFrame? latestFrame() {
-    if (!_ready || _textureId == null || !_camera.isPreviewing) {
+    if (!_ready || !_previewing || _textureId == null || !_camera.isPreviewing) {
       return null;
     }
     final frame = _camera.copyLatestFrameTransformed(_camera.previewTransform);
@@ -200,7 +371,7 @@ class UvcCameraService implements CameraService {
   }
 
   @override
-  Widget buildPreview({BoxFit fit = BoxFit.cover}) {
+  Widget buildPreview() {
     final textureId = _textureId;
     if (!_ready || textureId == null) {
       return const SizedBox.shrink();
@@ -209,13 +380,18 @@ class UvcCameraService implements CameraService {
   }
 
   @override
-  Future<void> dispose() async {
-    if (_disposed) {
-      return;
-    }
+  Future<void> dispose() => _disposeFuture ??= _disposeOnce();
+
+  Future<void> _disposeOnce() async {
     _disposed = true;
     _ready = false;
-    await _cleanupResources();
+    final initDone = _initDone;
+    if (initDone != null) {
+      await initDone.future;
+    }
+    // Tunggu aktivasi preview yang sedang berjalan, lalu bersihkan resource
+    // native secara berurutan agar tidak ada panggilan yang bertabrakan.
+    await _enqueuePreview(_cleanupResources);
     try {
       await _camera.dispose();
     } catch (_) {
@@ -226,6 +402,7 @@ class UvcCameraService implements CameraService {
 
   Future<void> _cleanupResources() async {
     _ready = false;
+    _previewing = false;
     final textureId = _textureId;
     _textureId = null;
     _mode = null;
@@ -264,8 +441,6 @@ class UvcCameraService implements CameraService {
         return 'Kamera error: $detail. Coba lagi.';
     }
   }
-
-  UvcCameraMode? get activeMode => _mode;
 }
 
 class _CameraNotifier extends ChangeNotifier {

@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 class RedactingLogger {
-  RedactingLogger({void Function(String line)? sink})
+  RedactingLogger({void Function(String line)? sink, this.maxLines = 200})
       : _sink = sink ?? ((_) {});
 
   final void Function(String line) _sink;
+  final int maxLines;
   final List<String> lines = <String>[];
 
   static const List<String> _sensitiveKeys = <String>[
@@ -40,6 +41,9 @@ class RedactingLogger {
     }
     final line = buffer.toString();
     lines.add(line);
+    if (lines.length > maxLines) {
+      lines.removeRange(0, lines.length - maxLines);
+    }
     _sink(line);
   }
 

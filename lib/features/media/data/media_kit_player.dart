@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -45,9 +47,29 @@ class MediaKitPlayer implements KioskPlayer {
   }
 
   @override
-  Future<void> waitUntilCompleted() async {
+  Future<void> waitUntilCompleted({Future<void>? cancel}) async {
     final player = await _ensure();
-    await player.stream.completed.firstWhere((completed) => completed);
+    final completer = Completer<void>();
+    late final StreamSubscription<bool> subscription;
+    void finish() {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    }
+
+    subscription = player.stream.completed.listen((completed) {
+      if (completed) {
+        finish();
+      }
+    }, onError: (_, __) => finish());
+    if (cancel != null) {
+      cancel.then((_) => finish());
+    }
+    try {
+      await completer.future;
+    } finally {
+      await subscription.cancel();
+    }
   }
 
   @override

@@ -15,6 +15,7 @@ class KioskFileLogger {
     DateTime Function()? clock,
     this.retentionDays = 7,
     this.maxMessageLength = 2048,
+    this.maxFileBytes = 10 * 1024 * 1024,
   }) : _directory = directory,
        _clock = clock ?? DateTime.now,
        _enabled = true;
@@ -24,6 +25,7 @@ class KioskFileLogger {
       _clock = DateTime.now,
       retentionDays = 7,
       maxMessageLength = 2048,
+      maxFileBytes = 0,
       _enabled = false;
 
   /// Logger yang dipakai komponen aplikasi; default nonaktif sampai
@@ -32,10 +34,13 @@ class KioskFileLogger {
 
   final int retentionDays;
   final int maxMessageLength;
+  final int maxFileBytes;
   final DateTime Function() _clock;
   final bool _enabled;
   Directory? _directory;
   String? _lastDateKey;
+  String? _currentPath;
+  int _currentBytes = 0;
 
   static const List<String> _sensitiveKeys = <String>[
     'password',
@@ -161,11 +166,21 @@ class KioskFileLogger {
       if (!target.existsSync()) {
         target.createSync(recursive: true);
       }
-      _fileFor(now).writeAsStringSync(
-        '$line\n',
+      final file = _fileFor(now);
+      if (_currentPath != file.path) {
+        _currentPath = file.path;
+        _currentBytes = file.existsSync() ? file.lengthSync() : 0;
+      }
+      if (_currentBytes >= maxFileBytes) {
+        return;
+      }
+      final encoded = utf8.encode('$line\n');
+      file.writeAsBytesSync(
+        encoded,
         mode: FileMode.append,
         flush: false,
       );
+      _currentBytes += encoded.length;
     } catch (_) {
       // Logging tidak boleh mengganggu alur kiosk.
     }

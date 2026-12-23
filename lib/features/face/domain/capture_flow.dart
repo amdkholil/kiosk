@@ -30,9 +30,9 @@ class CaptureFlow {
       return;
     }
     try {
-      final capture = await camera.capture();
       final isolateDetector =
           detector is IsolateFaceDetector ? detector as IsolateFaceDetector : null;
+      final capture = await camera.capture(includeGray: isolateDetector == null);
       final observation = isolateDetector != null
           ? await isolateDetector.detectPhoto(capture.photo.bytes)
           : await _detectLegacy(capture.photo.bytes, capture.gray);
@@ -52,9 +52,13 @@ class CaptureFlow {
   /// main lalu mask menyusul bila tersedia.
   Future<FaceObservation> _detectLegacy(
     Uint8List photoBytes,
-    GrayImage gray,
+    GrayImage? gray,
   ) async {
-    var observation = await detector.detect(gray);
+    final sourceGray = gray;
+    if (sourceGray == null) {
+      throw StateError('Capture grayscale tidak tersedia untuk detector lama');
+    }
+    var observation = await detector.detect(sourceGray);
     final classifier = maskClassifier;
     final box = observation.box;
     if (classifier != null && observation.faceDetected && box != null) {

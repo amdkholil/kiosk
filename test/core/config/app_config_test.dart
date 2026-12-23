@@ -114,6 +114,18 @@ void main() {
       );
     });
 
+    test('camera_mirror default false dan bisa diaktifkan', () {
+      expect(parse(baseJson()).cameraMirror, isFalse);
+      expect(
+        parse(baseJson()..['camera_mirror'] = true).cameraMirror,
+        isTrue,
+      );
+      expect(
+        parse(baseJson()..['camera_mirror'] = '1').cameraMirror,
+        isTrue,
+      );
+    });
+
     test('menolak URL CRM yang tidak valid', () {
       expect(
         () => parse(baseJson(crmBaseUrl: 'bukan-url')),

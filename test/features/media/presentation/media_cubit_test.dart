@@ -45,7 +45,8 @@ class FakePlayer implements KioskPlayer {
   }
 
   @override
-  Future<void> waitUntilCompleted() => Completer<void>().future;
+  Future<void> waitUntilCompleted({Future<void>? cancel}) =>
+      Completer<void>().future;
 
   @override
   Future<void> dispose() async {
@@ -106,6 +107,22 @@ class _ThrowingRepository extends FakeRepository {
   @override
   Future<List<WelcomeMediaItem>> sync() async {
     throw StateError('offline');
+  }
+}
+
+class _BlockingOpenPlayer extends FakePlayer {
+  final List<Completer<void>> gates = <Completer<void>>[];
+
+  @override
+  Future<void> open(String uri, {bool play = true}) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    opened.add(uri);
+  }
+
+  void completeOpen(int index) {
+    gates[index].complete();
   }
 }
 
@@ -366,6 +383,31 @@ void main() {
       expect(player.opened.last, 'https://cdn.example.com/b.mp4');
     },
   );
+
+  test('open lama yang selesai belakangan tidak menimpa sumber aktif', () async {
+    final player = _BlockingOpenPlayer();
+    final cubit = MediaCubit(items: items(), player: player);
+    addTearDown(cubit.close);
+
+    final starting = cubit.start();
+    await Future<void>.delayed(Duration.zero);
+    player.completeOpen(0);
+    await starting;
+
+    final nextToB = cubit.next();
+    await Future<void>.delayed(Duration.zero);
+    final nextToC = cubit.next();
+    await Future<void>.delayed(Duration.zero);
+    player.completeOpen(2);
+    await nextToC;
+    player.completeOpen(1);
+    await nextToB;
+
+    await cubit.pause();
+    expect(player.gates, hasLength(3));
+    await cubit.play();
+    expect(player.gates, hasLength(3));
+  });
 
   test('default judul dan subjudul saat item tidak punya teks', () {
     final state = MediaState(

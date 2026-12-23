@@ -9,6 +9,7 @@ import '../../../../core/ui/canvas/kiosk_canvas.dart';
 import '../../../../core/ui/theme/kiosk_theme.dart';
 import '../../../../core/ui/theme/design_tokens.dart';
 import '../../../../core/ui/widgets/kiosk_card.dart';
+import '../../../camera/domain/camera_service.dart';
 import '../../data/crm/connection_tester.dart';
 import '../../../updater/data/github_releases_client.dart';
 import '../../../updater/data/updater_service.dart';
@@ -24,6 +25,9 @@ class ConfigPage extends StatefulWidget {
     this.updater,
     this.onOpenLog,
     this.connectionTester,
+    this.cameraService,
+    this.onCameraRetry,
+    this.onCameraPreviewChanged,
   });
 
   final ConfigStore store;
@@ -40,6 +44,14 @@ class ConfigPage extends StatefulWidget {
   /// Penguji koneksi/login CRM; dapat diinjeksi untuk test.
   final CrmConnectionTester? connectionTester;
 
+  /// Kamera aktif untuk modal Preview Kamera; null di test.
+  final CameraService? cameraService;
+  final Future<void> Function()? onCameraRetry;
+
+  /// Mengatur demand preview on-demand di composition root; null = dialog
+  /// mengaktifkan/menghentikan stream langsung (test/standalone).
+  final ValueChanged<bool>? onCameraPreviewChanged;
+
   @override
   State<ConfigPage> createState() => _ConfigPageState();
 }
@@ -51,16 +63,23 @@ class _ConfigPageState extends State<ConfigPage> {
     'password': 'Password',
     'scanner_port': 'Scanner Port',
     'scanner_baud_rate': 'Scanner Baud Rate',
+    'idle_timeout_ms': 'Idle Timeout (ms)',
+  };
+
+  static const _cameraFields = <String, String>{
     'camera_index': 'Camera Index',
     'camera_width': 'Camera Width',
     'camera_height': 'Camera Height',
-    'idle_timeout_ms': 'Idle Timeout (ms)',
   };
 
   static const _basicSwitches = <String, String>{
     'fullscreen': 'Fullscreen',
     'manual_entry_enabled': 'Manual / HID input',
     'title_bar_visible': 'Show title bar',
+  };
+
+  static const _cameraSwitches = <String, String>{
+    'camera_mirror': 'Mirror camera preview',
   };
 
   static const _diagnosticSwitches = <String, String>{
@@ -111,6 +130,7 @@ class _ConfigPageState extends State<ConfigPage> {
     _switches = <String, bool>{
       'fullscreen': config.fullscreen,
       'manual_entry_enabled': config.manualEntryEnabled,
+      'camera_mirror': config.cameraMirror,
       'manual_entry_visible': config.manualEntryVisible,
       'face_landmark_labels': config.faceLandmarkLabels,
       'face_overlay_enabled': config.faceOverlayEnabled,
@@ -188,7 +208,9 @@ class _ConfigPageState extends State<ConfigPage> {
       case 'idle_timeout_ms':
         final value = int.tryParse(raw);
         if (value == null || value <= 0) {
-          return '${_basicFields[key]} harus bilangan bulat > 0';
+          final label =
+              _basicFields[key] ?? _cameraFields[key] ?? key;
+          return '$label harus bilangan bulat > 0';
         }
         return null;
     }
@@ -426,6 +448,25 @@ class _ConfigPageState extends State<ConfigPage> {
     await widget.onRestart();
   }
 
+  Future<void> _openCameraPreview() async {
+    final camera = widget.cameraService;
+    if (camera == null) {
+      return;
+    }
+    final mode = KioskTheme.modeOf(context);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => KioskTheme(
+        mode: mode,
+        child: _CameraPreviewDialog(
+          camera: camera,
+          onRetry: widget.onCameraRetry,
+          onPreviewActiveChanged: widget.onCameraPreviewChanged,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openLog() async {
     try {
       await (widget.onOpenLog ?? openLatestLog)();
@@ -503,6 +544,7 @@ class _ConfigPageState extends State<ConfigPage> {
                         children: <Widget>[
                           _section(
                             'Basic',
+                            key: const Key('section-basic'),
                             children: <Widget>[
                               for (final entry in _basicFields.entries)
                                 _field(
@@ -521,7 +563,36 @@ class _ConfigPageState extends State<ConfigPage> {
                           ),
                           const SizedBox(height: KioskSpacing.lg),
                           _section(
+                            'Kamera',
+                            key: const Key('section-kamera'),
+                            children: <Widget>[
+                              for (final entry in _cameraFields.entries)
+                                _field(entry.key, entry.value),
+                              for (final entry in _cameraSwitches.entries)
+                                _switch(entry.key, entry.value),
+                              if (widget.cameraService != null) ...<Widget>[
+                                const SizedBox(height: KioskSpacing.xs),
+                                OutlinedButton(
+                                  key: const Key('config-preview-camera'),
+                                  style: _outlinedButtonStyle(context),
+                                  onPressed: _openCameraPreview,
+                                  child: const Text('Preview Kamera'),
+                                ),
+                              ],
+                              const SizedBox(height: KioskSpacing.xs),
+                              Text(
+                                'Perubahan kamera berlaku setelah Simpan + Restart.',
+                                style: KioskText.style(
+                                  size: 11,
+                                  color: theme.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: KioskSpacing.lg),
+                          _section(
                             'Koneksi & Diagnostik',
+                            key: const Key('section-diagnostik'),
                             children: <Widget>[
                               Row(
                                 children: <Widget>[
@@ -639,8 +710,13 @@ class _ConfigPageState extends State<ConfigPage> {
     );
   }
 
-  Widget _section(String title, {required List<Widget> children}) {
+  Widget _section(
+    String title, {
+    Key? key,
+    required List<Widget> children,
+  }) {
     return KioskCard(
+      key: key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -756,6 +832,7 @@ class _ConfigPageState extends State<ConfigPage> {
     final release = _update.release;
     return _section(
       'Update Aplikasi',
+      key: const Key('section-update'),
       children: <Widget>[
         Text(
           'Versi terpasang: ${_update.current?.toString() ?? '...'}',
@@ -866,6 +943,224 @@ class _ConfigPageState extends State<ConfigPage> {
       onPressed: () {
         setState(() => _passwordVisible = !_passwordVisible);
       },
+    );
+  }
+}
+
+class _CameraPreviewDialog extends StatefulWidget {
+  const _CameraPreviewDialog({
+    required this.camera,
+    this.onRetry,
+    this.onPreviewActiveChanged,
+  });
+
+  final CameraService camera;
+  final Future<void> Function()? onRetry;
+  final ValueChanged<bool>? onPreviewActiveChanged;
+
+  @override
+  State<_CameraPreviewDialog> createState() => _CameraPreviewDialogState();
+}
+
+class _CameraPreviewDialogState extends State<_CameraPreviewDialog> {
+  bool _retrying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final changed = widget.onPreviewActiveChanged;
+    if (changed != null) {
+      changed(true);
+    } else {
+      unawaited(_activateDirect());
+    }
+  }
+
+  Future<void> _activateDirect() async {
+    try {
+      await widget.camera.activatePreview();
+    } catch (_) {
+      // Error ditampilkan lewat camera.errorMessage + listenable.
+    }
+    if (!mounted) {
+      await widget.camera.deactivatePreview();
+    }
+  }
+
+  Future<void> _retry() async {
+    if (_retrying) {
+      return;
+    }
+    setState(() => _retrying = true);
+    try {
+      final retry = widget.onRetry;
+      if (retry != null) {
+        await retry();
+      } else {
+        await widget.camera.activatePreview();
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) {
+        setState(() => _retrying = false);
+      }
+    }
+    if (!mounted && widget.onPreviewActiveChanged == null) {
+      await widget.camera.deactivatePreview();
+    }
+  }
+
+  @override
+  void dispose() {
+    final changed = widget.onPreviewActiveChanged;
+    if (changed != null) {
+      changed(false);
+    } else {
+      unawaited(widget.camera.deactivatePreview());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = KioskTheme.of(context);
+    final accent = theme.brightness == KioskBrightness.light
+        ? theme.amberDeep
+        : theme.amber;
+    final border = theme.brightness == KioskBrightness.light
+        ? const Color(0xFF8C7A65)
+        : theme.border;
+    return Dialog(
+      key: const Key('camera-preview-dialog'),
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(KioskSpacing.page),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SingleChildScrollView(
+          child: Container(
+          padding: const EdgeInsets.all(KioskSpacing.lg),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: BorderRadius.circular(KioskRadii.card),
+            border: Border.all(color: theme.border, width: 1.5),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text(
+                    'PREVIEW KAMERA',
+                    style: KioskText.style(
+                      size: 13,
+                      color: accent,
+                      weight: FontWeight.bold,
+                    ).copyWith(letterSpacing: 2),
+                  ),
+                  OutlinedButton(
+                    key: const Key('camera-preview-close'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: border),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Tutup'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: KioskSpacing.md),
+              ListenableBuilder(
+                listenable: widget.camera.listenable,
+                builder: (context, _) {
+                  final ready =
+                      widget.camera.isReady && widget.camera.isPreviewing;
+                  final error = widget.camera.errorMessage;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(KioskRadii.media),
+                          child: ColoredBox(
+                            key: const Key('camera-preview-view'),
+                            color: theme.viewfinderDeep,
+                            child: ready
+                                ? FittedBox(
+                                    fit: BoxFit.contain,
+                                    clipBehavior: Clip.hardEdge,
+                                    child: SizedBox(
+                                      width: 640,
+                                      height: 480,
+                                      child: widget.camera.buildPreview(),
+                                    ),
+                                  )
+                                : Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(
+                                        KioskSpacing.md,
+                                      ),
+                                      child: Text(
+                                        error ??
+                                            (widget.camera.isReady
+                                                ? 'Menyiapkan kamera...'
+                                                : 'Kamera belum siap'),
+                                        key: const Key(
+                                          'camera-preview-status',
+                                        ),
+                                        textAlign: TextAlign.center,
+                                        style: KioskText.style(
+                                          size: 13,
+                                          color: KioskPalette.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: KioskSpacing.md),
+                      if (!ready && error != null) ...<Widget>[
+                        Text(
+                          error,
+                          key: const Key('camera-preview-error'),
+                          textAlign: TextAlign.center,
+                          style: KioskText.style(
+                            size: 12,
+                            color: theme.danger,
+                          ),
+                        ),
+                        const SizedBox(height: KioskSpacing.sm),
+                        OutlinedButton(
+                          key: const Key('camera-preview-retry'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: accent,
+                            side: BorderSide(color: border),
+                          ),
+                          onPressed: _retrying ? null : _retry,
+                          child: Text(_retrying ? 'Mencoba...' : 'Coba Lagi'),
+                        ),
+                      ] else
+                        Text(
+                          ready ? 'Kamera siap.' : 'Menyiapkan kamera...',
+                          key: const Key('camera-preview-status'),
+                          textAlign: TextAlign.center,
+                          style: KioskText.style(
+                            size: 12,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        ),
+      ),
     );
   }
 }

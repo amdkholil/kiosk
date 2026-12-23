@@ -11,13 +11,21 @@ abstract class CameraService {
 
   bool get isReady;
 
-  bool get previewMirrored;
+  /// True bila stream preview kamera sedang berjalan.
+  bool get isPreviewing;
+
+  /// Menyalakan stream preview tanpa membuka ulang device USB.
+  Future<void> activatePreview();
+
+  /// Menghentikan stream preview tanpa menutup device USB.
+  Future<void> deactivatePreview();
 
   String? get errorMessage;
 
-  Widget buildPreview({BoxFit fit = BoxFit.cover});
+  Widget buildPreview();
 
   CameraLiveFrame? latestFrame();
 
-  Future<CameraCapture> capture();
+  /// [includeGray] false melewati konversi grayscale (dipakai jalur isolate).
+  Future<CameraCapture> capture({bool includeGray = true});
 }

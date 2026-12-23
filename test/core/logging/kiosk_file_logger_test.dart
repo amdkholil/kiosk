@@ -173,6 +173,23 @@ void main() {
     );
   });
 
+  test('berhenti menulis saat batas ukuran file harian tercapai', () {
+    final logger = KioskFileLogger(
+      directory: tempDir,
+      clock: () => DateTime(2026, 12, 22, 11),
+      maxFileBytes: 16,
+    );
+
+    logger.info('baris pertama yang panjang');
+    logger.info('baris kedua harusnya dilewati');
+
+    final lines = File(
+      p.join(tempDir.path, 'kiosk-2026-12-22.log'),
+    ).readAsLinesSync();
+    expect(lines, hasLength(1));
+    expect(lines.single, contains('baris pertama'));
+  });
+
   test('logger disabled tidak menulis file', () {
     final logger = KioskFileLogger.disabled(directory: tempDir);
     logger.error('tidak boleh menulis');

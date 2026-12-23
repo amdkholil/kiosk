@@ -30,6 +30,8 @@ import 'features/kiosk/data/crm/crm_api.dart';
 import 'features/kiosk/domain/qr_input_source.dart';
 import 'features/kiosk/data/crm/dio_transport.dart';
 import 'features/kiosk/presentation/kiosk_cubit.dart';
+import 'features/kiosk/presentation/kiosk_state.dart';
+import 'features/kiosk/domain/kiosk_state_machine.dart';
 import 'features/media/data/carousel_repository.dart';
 import 'features/media/data/kiosk_audio.dart';
 import 'features/media/data/media_kit_player.dart';
@@ -55,7 +57,7 @@ class KioskServices {
       repo: 'amdkholil/kiosk',
       skipTlsVerify: config.tlsSkipVerify,
     );
-    final transport = DioTransport(
+    final transport = _transport = DioTransport(
       connectTimeout: config.requestTimeout,
       skipTlsVerify: config.tlsSkipVerify,
     );
@@ -99,6 +101,10 @@ class KioskServices {
       maskClassifier: maskClassifier,
     );
     faceMonitor = FaceMonitor(camera: cameraService, detector: faceDetector);
+    _cameraWasReady = cameraService.isReady;
+    cameraService.listenable.addListener(_onCameraStateChanged);
+    configOpen.addListener(_onConfigOpenChanged);
+    _cubitSubscription = cubit.stream.listen(_onKioskState);
     audio = KioskAudio();
     media = MediaCubit(
       items: config.welcomeMedia,
@@ -107,9 +113,69 @@ class KioskServices {
     );
   }
 
+  StreamSubscription<KioskState>? _cubitSubscription;
+  bool _disposed = false;
+  bool _phaseNeedsPreview = false;
+  bool _configPreviewOpen = false;
+  bool _cameraWasReady = false;
+
+  void _onKioskState(KioskState state) {
+    final phase = state.phase;
+    _phaseNeedsPreview =
+        phase == KioskPhase.checkinReady ||
+        phase == KioskPhase.capturing ||
+        phase == KioskPhase.validating;
+    _applyCameraDemand();
+  }
+
+  void _onConfigOpenChanged() => _applyCameraDemand();
+
+  void _onCameraStateChanged() {
+    final ready = cameraService.isReady;
+    final becameReady = ready && !_cameraWasReady;
+    _cameraWasReady = ready;
+    if (becameReady) {
+      _applyCameraDemand();
+    }
+  }
+
+  /// Satu-satunya penentu stream preview ON/OFF: fase check-in atau modal
+  /// Preview Kamera, dengan halaman config tanpa modal selalu OFF.
+  void _applyCameraDemand() {
+    if (_disposed) {
+      return;
+    }
+    final phase = cubit.state.phase;
+    final phaseDemand = _phaseNeedsPreview && !configOpen.value;
+    final wantsPreview = phaseDemand || _configPreviewOpen;
+    if (wantsPreview) {
+      if (phaseDemand && phase != KioskPhase.capturing) {
+        faceMonitor.start();
+      } else if (!phaseDemand) {
+        faceMonitor.stop();
+      }
+      if (cameraService.isReady) {
+        unawaited(cameraService.activatePreview());
+      }
+      return;
+    }
+    faceMonitor.stop();
+    unawaited(cameraService.deactivatePreview());
+  }
+
+  /// Dipanggil modal Preview Kamera di halaman config saat buka/tutup.
+  void setConfigPreviewOpen(bool active) {
+    if (_disposed || _configPreviewOpen == active) {
+      return;
+    }
+    _configPreviewOpen = active;
+    _applyCameraDemand();
+  }
+
   final AppConfig config;
   final ConfigStore? configStore;
   final ValueNotifier<bool> configOpen = ValueNotifier<bool>(false);
+  late final DioTransport _transport;
   late final KioskCubit cubit;
   late final CameraService cameraService;
   late final FaceLandmarkDetector faceDetector;
@@ -130,8 +196,11 @@ class KioskServices {
   }
 
   Future<void> _startCameraWithRetry() async {
+    if (_disposed) {
+      return;
+    }
     await cameraService.initialize();
-    if (cameraService.isReady) {
+    if (_disposed || cameraService.isReady) {
       return;
     }
     const delays = <Duration>[
@@ -141,7 +210,7 @@ class KioskServices {
     ];
     for (final delay in delays) {
       await Future<void>.delayed(delay);
-      if (cameraService.isReady) {
+      if (_disposed || cameraService.isReady) {
         return;
       }
       final svc = cameraService;
@@ -154,23 +223,29 @@ class KioskServices {
       } catch (_) {
         // Pesan error sudah tersedia via cameraService.errorMessage.
       }
-      if (cameraService.isReady) {
+      if (_disposed || cameraService.isReady) {
         return;
       }
     }
   }
 
   Future<void> retryCamera() async {
+    if (_disposed) {
+      return;
+    }
     final svc = cameraService;
     try {
-      if (svc is UvcCameraService) {
-        await svc.retry();
-      } else {
-        await svc.initialize();
+      if (!svc.isReady) {
+        if (svc is UvcCameraService) {
+          await svc.retry();
+        } else {
+          await svc.initialize();
+        }
       }
     } catch (_) {
       // Biarkan errorMessage yang bicara ke UI.
     }
+    _applyCameraDemand();
   }
 
   void _startSerialIfConfigured() {
@@ -230,6 +305,15 @@ class KioskServices {
   }
 
   Future<void> dispose() async {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
+    _configPreviewOpen = false;
+    configOpen.removeListener(_onConfigOpenChanged);
+    cameraService.listenable.removeListener(_onCameraStateChanged);
+    await _cubitSubscription?.cancel();
+    _cubitSubscription = null;
     configOpen.dispose();
     themeController.dispose();
     await _serialSubscription?.cancel();
@@ -247,6 +331,8 @@ class KioskServices {
       await detector.dispose();
     }
     await maskClassifier.dispose();
+    _transport.close();
+    updater.close();
     await cubit.close();
   }
 }
@@ -294,6 +380,7 @@ class _KioskRootState extends State<KioskRoot> {
     onCloseConfig: _services.closeConfig,
     onRestart: _restartApp,
     onCameraRetry: _services.retryCamera,
+    onCameraPreviewChanged: _services.setConfigPreviewOpen,
     updater: _services.updater,
     themeController: _services.themeController,
   );

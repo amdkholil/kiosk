@@ -7,6 +7,8 @@ import 'package:rebuild_flutter/core/clock/clock.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/config/config_store.dart';
 import 'package:rebuild_flutter/core/logging/redacting_logger.dart';
+import 'package:rebuild_flutter/features/camera/domain/camera_frame.dart';
+import 'package:rebuild_flutter/features/camera/domain/camera_service.dart';
 import 'package:rebuild_flutter/features/kiosk/data/crm/crm_client.dart';
 import 'package:rebuild_flutter/features/kiosk/domain/kiosk_state_machine.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/kiosk_cubit.dart';
@@ -16,12 +18,56 @@ import 'package:rebuild_flutter/features/face/domain/face_visibility.dart';
 import 'package:rebuild_flutter/features/face/domain/multi_frame_gate.dart';
 import 'package:rebuild_flutter/features/face/domain/shadow_mode_recorder.dart';
 import 'package:rebuild_flutter/core/config/welcome_media_item.dart';
+import 'package:rebuild_flutter/core/ui/theme/kiosk_theme.dart';
+import 'package:rebuild_flutter/core/ui/widgets/kiosk_button.dart';
 import 'package:rebuild_flutter/features/media/domain/kiosk_player.dart';
 import 'package:rebuild_flutter/features/media/presentation/media_cubit.dart';
+import 'package:rebuild_flutter/features/kiosk/presentation/config/config_page.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/kiosk_shell.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/idle/idle_screen.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/modals/validating_screen.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/verify/verify_screen.dart';
+
+class _NotReadyCamera implements CameraService {
+  final ChangeNotifier _notifier = ChangeNotifier();
+
+  @override
+  Listenable get listenable => _notifier;
+
+  @override
+  bool get isReady => false;
+
+  @override
+  bool get isPreviewing => false;
+
+  @override
+  String? get errorMessage => null;
+
+  @override
+  Future<void> activatePreview() async {}
+
+  @override
+  Future<void> deactivatePreview() async {}
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> dispose() async {
+    _notifier.dispose();
+  }
+
+  @override
+  CameraLiveFrame? latestFrame() => null;
+
+  @override
+  Widget buildPreview() => const SizedBox.shrink();
+
+  @override
+  Future<CameraCapture> capture({bool includeGray = true}) async {
+    throw UnimplementedError();
+  }
+}
 
 class _NoopPlayer implements KioskPlayer {
   @override
@@ -40,7 +86,7 @@ class _NoopPlayer implements KioskPlayer {
   Future<void> stop() async {}
 
   @override
-  Future<void> waitUntilCompleted() async {}
+  Future<void> waitUntilCompleted({Future<void>? cancel}) async {}
 
   @override
   Future<void> dispose() async {}
@@ -364,6 +410,31 @@ void main() {
     expect(find.text('Check In'), findsOneWidget);
   });
 
+  testWidgets('Check In tampil nonaktif dan Cancel tersedia saat kamera belum siap', (
+    tester,
+  ) async {
+    final controller = buildController();
+    addTearDown(controller.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KioskShell(
+          cubit: controller,
+          cameraService: _NotReadyCamera(),
+        ),
+      ),
+    );
+    await controller.scan('V-1');
+    await tester.pump();
+
+    final action = tester.widget<KioskButton>(
+      find.byKey(const Key('primary-action')),
+    );
+    expect(action.onPressed, isNull);
+    expect(find.text('Check In'), findsOneWidget);
+    expect(find.byKey(const Key('cancel-action')), findsOneWidget);
+  });
+
   testWidgets('alur check-in sukses menampilkan hasil', (tester) async {
     final controller = buildController();
     addTearDown(controller.close);
@@ -674,6 +745,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(closed, 1);
   });
+  testWidgets('halaman config mengikuti tema aktif saat dibuka', (tester) async {
+    final controller = buildController();
+    addTearDown(controller.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KioskTheme(
+          mode: KioskBrightness.light,
+          child: KioskShell(
+            cubit: controller,
+            configStore: _FakeConfigStore(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    for (var index = 0; index < 10; index++) {
+      await tester.tap(find.byKey(const Key('secret-tap-detector')));
+    }
+    await tester.pumpAndSettle();
+
+    final configContext = tester.element(find.byType(ConfigPage));
+    expect(KioskTheme.modeOf(configContext), KioskBrightness.light);
+  });
+
   testWidgets('geser carousel mengubah index media', (tester) async {
     final controller = buildController();
     addTearDown(controller.close);

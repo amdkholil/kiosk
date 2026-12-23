@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rebuild_flutter/core/async/cancellation.dart';
 import 'package:rebuild_flutter/core/config/app_config.dart';
 import 'package:rebuild_flutter/core/config/config_store.dart';
+import 'package:rebuild_flutter/features/camera/domain/camera_frame.dart';
+import 'package:rebuild_flutter/features/camera/domain/camera_service.dart';
 import 'package:rebuild_flutter/features/kiosk/data/crm/connection_tester.dart';
 import 'package:rebuild_flutter/features/kiosk/data/crm/http_transport.dart';
 import 'package:rebuild_flutter/features/kiosk/presentation/config/config_page.dart';
@@ -76,12 +80,78 @@ class _FakeTransport implements HttpTransport {
   }
 }
 
+class _FakeCamera implements CameraService {
+  final ChangeNotifier _notifier = ChangeNotifier();
+  bool ready = true;
+  bool previewing = false;
+  bool failActivate = false;
+  String? error;
+  int activateCalls = 0;
+  int deactivateCalls = 0;
+
+  @override
+  Listenable get listenable => _notifier;
+
+  @override
+  bool get isReady => ready;
+
+  @override
+  bool get isPreviewing => ready && previewing;
+
+  @override
+  String? get errorMessage => error;
+
+  @override
+  Future<void> activatePreview() async {
+    activateCalls++;
+    if (failActivate) {
+      previewing = false;
+      error = 'Kamera error uji';
+      _notifier.notifyListeners();
+      return;
+    }
+    previewing = true;
+    error = null;
+    _notifier.notifyListeners();
+  }
+
+  @override
+  Future<void> deactivatePreview() async {
+    deactivateCalls++;
+    previewing = false;
+    _notifier.notifyListeners();
+  }
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> dispose() async {
+    _notifier.dispose();
+  }
+
+  @override
+  CameraLiveFrame? latestFrame() => null;
+
+  @override
+  Widget buildPreview() =>
+      const ColoredBox(key: Key('fake-camera-preview'), color: Colors.black);
+
+  @override
+  Future<CameraCapture> capture({bool includeGray = true}) async {
+    throw UnimplementedError();
+  }
+}
+
 Widget _host({
   required ConfigStore store,
   required VoidCallback onClose,
   required Future<void> Function() onRestart,
   Future<void> Function()? onOpenLog,
   CrmConnectionTester? connectionTester,
+  CameraService? cameraService,
+  Future<void> Function()? onCameraRetry,
+  ValueChanged<bool>? onCameraPreviewChanged,
 }) {
   return MaterialApp(
     home: ConfigPage(
@@ -91,6 +161,9 @@ Widget _host({
       onRestart: onRestart,
       onOpenLog: onOpenLog,
       connectionTester: connectionTester,
+      cameraService: cameraService,
+      onCameraRetry: onCameraRetry,
+      onCameraPreviewChanged: onCameraPreviewChanged,
     ),
   );
 }
@@ -110,6 +183,22 @@ void main() {
     expect(find.byKey(const Key('config-pass_ratio')), findsNothing);
     expect(find.byKey(const Key('config-title_bar_visible')), findsOneWidget);
     expect(find.byKey(const Key('config-face_overlay_enabled')), findsOneWidget);
+    expect(find.byKey(const Key('config-camera_mirror')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('section-kamera')),
+        matching: find.byKey(const Key('config-camera_index')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('section-basic')),
+        matching: find.byKey(const Key('config-camera_index')),
+      ),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('config-preview-camera')), findsNothing);
     expect(find.byKey(const Key('config-tls_skip_verify')), findsOneWidget);
     expect(find.byKey(const Key('config-open-log')), findsOneWidget);
     expect(find.byKey(const Key('config-test-connection')), findsOneWidget);
@@ -168,6 +257,23 @@ void main() {
     expect(restarts, 1);
   });
 
+  testWidgets('switch camera_mirror tersimpan true', (tester) async {
+    final store = FakeConfigStore();
+    await tester.pumpWidget(
+      _host(store: store, onClose: () {}, onRestart: () async {}),
+    );
+
+    final sw = find.byKey(const Key('config-camera_mirror'));
+    await tester.ensureVisible(sw);
+    await tester.tap(sw);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('config-save')));
+    await tester.pumpAndSettle();
+
+    expect(store.saved, isNotNull);
+    expect(store.saved!['camera_mirror'], isTrue);
+  });
+
   testWidgets('switch tls_skip_verify tersimpan true', (tester) async {
     final store = FakeConfigStore();
     await tester.pumpWidget(
@@ -219,6 +325,118 @@ void main() {
 
     expect(find.byKey(const Key('config-error')), findsOneWidget);
     expect(find.textContaining('gagal validasi'), findsOneWidget);
+  });
+
+  testWidgets('tombol Preview Kamera membuka modal dan mengaktifkan stream', (
+    tester,
+  ) async {
+    final camera = _FakeCamera();
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        cameraService: camera,
+      ),
+    );
+
+    final button = find.byKey(const Key('config-preview-camera'));
+    expect(button, findsOneWidget);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(camera.activateCalls, 1);
+    expect(find.byKey(const Key('camera-preview-dialog')), findsOneWidget);
+    expect(find.byKey(const Key('fake-camera-preview')), findsOneWidget);
+    expect(find.text('Kamera siap.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('camera-preview-close')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('camera-preview-dialog')), findsNothing);
+    expect(camera.deactivateCalls, greaterThanOrEqualTo(1));
+    expect(camera.isPreviewing, isFalse);
+  });
+
+  testWidgets('modal Preview Kamera menampilkan error dan tombol Coba Lagi', (
+    tester,
+  ) async {
+    final camera = _FakeCamera()..failActivate = true;
+    var retries = 0;
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        cameraService: camera,
+        onCameraRetry: () async {
+          retries++;
+          camera.failActivate = false;
+          await camera.activatePreview();
+        },
+      ),
+    );
+
+    final button = find.byKey(const Key('config-preview-camera'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('camera-preview-error')), findsOneWidget);
+    expect(find.byKey(const Key('camera-preview-retry')), findsOneWidget);
+
+    final retryButton = find.byKey(const Key('camera-preview-retry'));
+    await tester.ensureVisible(retryButton);
+    await tester.tap(retryButton);
+    await tester.pumpAndSettle();
+
+    expect(retries, 1);
+    expect(find.byKey(const Key('fake-camera-preview')), findsOneWidget);
+    expect(find.byKey(const Key('camera-preview-error')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('camera-preview-close')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('modal Preview Kamera memakai callback demand bila tersedia', (
+    tester,
+  ) async {
+    final camera = _FakeCamera();
+    final events = <bool>[];
+    await tester.pumpWidget(
+      _host(
+        store: FakeConfigStore(),
+        onClose: () {},
+        onRestart: () async {},
+        cameraService: camera,
+        onCameraPreviewChanged: (active) {
+          events.add(active);
+          if (active) {
+            unawaited(camera.activatePreview());
+          } else {
+            unawaited(camera.deactivatePreview());
+          }
+        },
+      ),
+    );
+
+    final button = find.byKey(const Key('config-preview-camera'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(events, <bool>[true]);
+    expect(camera.isPreviewing, isTrue);
+    expect(camera.activateCalls, 1);
+    expect(find.byKey(const Key('fake-camera-preview')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('camera-preview-close')));
+    await tester.pumpAndSettle();
+
+    expect(events, <bool>[true, false]);
+    expect(camera.isPreviewing, isFalse);
+    expect(find.byKey(const Key('camera-preview-dialog')), findsNothing);
   });
 
   testWidgets('tombol Test memakai isi form dan menampilkan hasil berhasil', (

@@ -72,7 +72,13 @@ class FakeCameraService implements CameraService {
   bool get isReady => true;
 
   @override
-  bool get previewMirrored => false;
+  bool get isPreviewing => true;
+
+  @override
+  Future<void> activatePreview() async {}
+
+  @override
+  Future<void> deactivatePreview() async {}
 
   @override
   String? get errorMessage => null;
@@ -87,10 +93,10 @@ class FakeCameraService implements CameraService {
   CameraLiveFrame? latestFrame() => null;
 
   @override
-  Widget buildPreview({BoxFit fit = BoxFit.cover}) => const SizedBox();
+  Widget buildPreview() => const SizedBox();
 
   @override
-  Future<CameraCapture> capture() async {
+  Future<CameraCapture> capture({bool includeGray = true}) async {
     return CameraCapture(
       photo: CapturedPhoto(
         bytes: photoBytes ?? Uint8List.fromList(<int>[1, 2, 3]),
