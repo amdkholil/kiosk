@@ -50,5 +50,24 @@ class TimeSyncService {
 class TimestampFormatter {
   const TimestampFormatter();
 
-  String toUtcIso8601(DateTime value) => value.toUtc().toIso8601String();
+  /// Format timestamp untuk field `checkin_at`/`checkout_at` di CRM.
+  ///
+  /// Meniru `str(datetime.now())` pada kiosk Python lama (`T001`): waktu
+  /// lokal mesin tanpa zona, dipisah spasi, `yyyy-MM-dd HH:mm:ss[.ffffff]`
+  /// (bagian pecahan dihilangkan bila nol), sehingga server menerima format
+  /// yang sama persis dengan versi sebelumnya.
+  String toLocalNaive(DateTime value) {
+    final local = value.toLocal();
+    final head =
+        '${_pad(local.year, 4)}-${_pad(local.month, 2)}-${_pad(local.day, 2)} '
+        '${_pad(local.hour, 2)}:${_pad(local.minute, 2)}:'
+        '${_pad(local.second, 2)}';
+    if (local.millisecond == 0 && local.microsecond == 0) {
+      return head;
+    }
+    final micros = local.millisecond * 1000 + local.microsecond;
+    return '$head.${_pad(micros, 6)}';
+  }
+
+  String _pad(int value, int width) => value.toString().padLeft(width, '0');
 }

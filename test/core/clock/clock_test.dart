@@ -44,13 +44,32 @@ void main() {
     });
   });
 
-  test('TimestampFormatter menghasilkan UTC ISO-8601', () {
+  test('TimestampFormatter meniru str(datetime.now()) versi Python lama', () {
     const formatter = TimestampFormatter();
-    final value = formatter.toUtcIso8601(
-      DateTime.utc(2026, 1, 1, 10, 0, 0),
-    );
 
-    expect(value, '2026-01-01T10:00:00.000Z');
-    expect(value.endsWith('Z'), isTrue);
+    expect(
+      formatter.toLocalNaive(DateTime(2026, 1, 1, 10, 0, 0)),
+      '2026-01-01 10:00:00',
+    );
+    expect(
+      formatter.toLocalNaive(DateTime(2026, 1, 1, 10, 0, 0, 123, 456)),
+      '2026-01-01 10:00:00.123456',
+    );
+    expect(
+      formatter.toLocalNaive(DateTime(2026, 1, 1, 10, 0, 0, 123)),
+      '2026-01-01 10:00:00.123000',
+    );
+  });
+
+  test('TimestampFormatter tidak pernah menyertakan zona (Z/offset)', () {
+    const formatter = TimestampFormatter();
+    final value = formatter.toLocalNaive(DateTime.utc(2026, 1, 1, 10, 0, 0));
+
+    expect(value, isNot(contains('Z')));
+    expect(value, isNot(contains('+')));
+    expect(
+      value,
+      matches(RegExp(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?$')),
+    );
   });
 }

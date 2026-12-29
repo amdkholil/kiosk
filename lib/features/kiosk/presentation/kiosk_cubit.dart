@@ -289,7 +289,7 @@ class KioskCubit extends Cubit<KioskState> {
       nomorVisit: detail.nomorVisit,
       status: 'in',
       photoData: photoBase64,
-      checkinAt: _formatter.toUtcIso8601(timeSync.now()),
+      checkinAt: _formatter.toLocalNaive(timeSync.now()),
       checkoutAt: '',
     );
     await _submit(update, KioskAction.checkin);
@@ -306,7 +306,7 @@ class KioskCubit extends Cubit<KioskState> {
       status: 'out',
       photoData: photoBase64,
       checkinAt: detail.checkinAt,
-      checkoutAt: _formatter.toUtcIso8601(timeSync.now()),
+      checkoutAt: _formatter.toLocalNaive(timeSync.now()),
     );
     await _submit(update, KioskAction.checkout);
   }

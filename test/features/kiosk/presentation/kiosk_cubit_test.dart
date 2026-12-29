@@ -300,7 +300,11 @@ void main() {
       final update = harness.crm.updates.single;
       expect(update.status, 'in');
       expect(update.photoData, 'photo-b64');
-      expect(update.checkinAt, endsWith('Z'));
+      expect(
+        update.checkinAt,
+        const TimestampFormatter().toLocalNaive(DateTime.utc(2026, 1, 1, 10)),
+      );
+      expect(update.checkinAt, isNot(contains('Z')));
       expect(update.checkoutAt, '');
     },
   );
@@ -363,7 +367,11 @@ void main() {
       expect(update.status, 'out');
       expect(update.photoData, isNull);
       expect(update.checkinAt, '2026-01-01T09:00:00.000Z');
-      expect(update.checkoutAt, endsWith('Z'));
+      expect(
+        update.checkoutAt,
+        const TimestampFormatter().toLocalNaive(DateTime.utc(2026, 1, 1, 10)),
+      );
+      expect(update.checkoutAt, isNot(contains('Z')));
       expect(cubit.lastAction, KioskAction.checkout);
     },
   );

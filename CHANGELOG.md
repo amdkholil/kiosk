@@ -3,6 +3,15 @@
 Semua perubahan penting pada AREA31 Kiosk. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/) dan versi mengikuti SemVer.
 
+## [2.9.2] - 2026-12-23
+
+### Fixed
+
+- Field `checkin_at` dan `checkout_at` yang dikirim ke CRM kembali memakai
+  format versi lama (kiosk Python): waktu lokal tanpa zona dipisah spasi,
+  `yyyy-MM-dd HH:mm:ss[.ffffff]`, sehingga server menerima format yang sama
+  persis seperti sebelumnya dan laporan kunjungan tidak bergeser.
+
 ## [2.9.1] - 2026-12-23
 
 ### Added
